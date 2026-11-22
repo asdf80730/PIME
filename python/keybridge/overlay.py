@@ -14,6 +14,7 @@ import ctypes
 from ctypes import wintypes
 import threading
 
+from . import placement
 from . import win32
 
 WM_APP_UPDATE = 0x8001
@@ -230,8 +231,8 @@ class CandidateOverlay:
         if visible:
             self._place()
             # Hide and show again: a window that was already on screen keeps
-            # its place in the z-order, and the shell's search flyout is
-            # always above a window that was there before it opened.
+            # its place in the topmost band, and the window has to reach the
+            # top of that band to be above the other topmost windows.
             win32.user32.ShowWindow(self._hwnd, SW_HIDE)
             win32.user32.ShowWindow(self._hwnd, SW_SHOWNOACTIVATE)
         else:
@@ -255,11 +256,13 @@ class CandidateOverlay:
         return lines, cursor
 
     def _place(self):
-        """Put the window under the foreground window, or above it.
+        """Put the window where it can be seen.
 
-        The taskbar search box sits at the bottom of the screen, so there is
-        no room below it; the candidate window goes above the window instead,
-        the way an IME candidate window does.
+        The shell's search flyout is a DirectComposition surface that the
+        desktop window manager draws above every ordinary window, so a
+        candidate window under it is painted over and cannot be read, however
+        high it is in the z-order.  The placement rule knows where the shell
+        paints and puts the window where the shell does not.
         """
         foreground = win32.user32.GetForegroundWindow()
         rect = wintypes.RECT()
@@ -269,36 +272,31 @@ class CandidateOverlay:
             rect.left, rect.top, rect.right, rect.bottom = 0, 0, 0, 0
         width, height = self._size()
         work = self._work_area(foreground)
-        x = rect.left
-        y = rect.bottom + 4
-        if y + height > work.bottom:
-            # No room below the window: the taskbar search box lives at the
-            # bottom of the screen, so the overlay sits on the bottom of the
-            # work area, right above it.
-            y = work.bottom - height
-        if y < work.top:
-            y = work.top
-        if x + width > work.right:
-            x = max(work.left, work.right - width)
+        x, y, width, height = placement.candidate_window_rect(
+            (rect.left, rect.top, rect.right, rect.bottom),
+            (work.left, work.top, work.right, work.bottom),
+            (width, height))
         self._geometry = (x, y, width, height)
+        win32.user32.SetWindowPos(self._hwnd, None, x, y, width, height,
+                                   SWP_NOACTIVATE)
         self._raise()
 
     def _raise(self):
         """Put the window above every other topmost window.
 
-        The shell's search flyout is a topmost window too, and it is raised
-        again every time it takes the text the bridge injects, which is
-        after the bridge put this window there.  A window that is already
-        topmost keeps its place in the band, so taking the window out of
-        the band and putting it back is what puts it above the flyout.
+        A window that is already topmost keeps its place in the band, so
+        taking the window out of the band and putting it back is what puts
+        it above the other topmost windows, the IME window of the desktop
+        PIME among them.
+
+        Both calls keep the place of the window: only the band changes.
         """
         if not self._geometry:
             return
-        x, y, width, height = self._geometry
-        win32.user32.SetWindowPos(self._hwnd, HWND_NOTOPMOST, x, y, width, height,
-                                   SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)
-        win32.user32.SetWindowPos(self._hwnd, HWND_TOPMOST, x, y, width, height,
-                                   SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        keep = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE
+        win32.user32.SetWindowPos(self._hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, keep)
+        win32.user32.SetWindowPos(self._hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                   keep | SWP_SHOWWINDOW)
 
     def _work_area(self, hwnd):
         """The part of the screen a window may use."""

@@ -45,7 +45,9 @@ Options:
 - the composition is typed into the control that has the focus, and the
   committed text replaces it — what an IME does in a host it owns;
 - a small window of the bridge's own shows the composition and the candidate
-  list, the way a candidate window does.
+  list, the way a candidate window does. The shell's search flyout is drawn
+  above every ordinary window, so the window goes beside the flyout, on the
+  bottom of the work area, where the shell paints nothing.
 
 ## The keys
 

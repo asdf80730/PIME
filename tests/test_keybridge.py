@@ -22,6 +22,7 @@ from keybridge.focus import FocusTracker, ForegroundChangeTracker
 from keybridge.keyevent import KeyEvent, Swallowed
 from keybridge.mode import (CHINESE, ENGLISH, is_toggle, mode_command_id,
                             mode_from_reply)
+from keybridge.placement import candidate_window_rect
 
 
 class KeyEventTest(unittest.TestCase):
@@ -241,6 +242,48 @@ class ForegroundChangeTrackerTest(unittest.TestCase):
         # Switching to taskbar -> reported.
         second = tracker.observe("explorer.exe", "Shell_TrayWnd", "")
         self.assertEqual(second, ("explorer.exe", "Shell_TrayWnd", ""))
+
+
+class CandidateWindowPlacementTest(unittest.TestCase):
+    """Where the candidate window of the bridge goes.
+
+    The numbers are the ones measured on Windows 11 24H2 with the taskbar
+    search flyout open: the window of the flyout is 643,203 - 2043,1600, the
+    acrylic it paints is 666,228 - 2024,1477, the taskbar is
+    0,1516 - 2560,1600 and the work area is 0,0 - 2560,1516.
+    """
+
+    FLYOUT = (643, 203, 2043, 1600)
+    ACRYLIC_LEFT = 666
+    TASKBAR_TOP = 1516
+    WORK_AREA = (0, 0, 2560, 1516)
+
+    def test_the_window_goes_beside_the_flyout_and_clear_of_its_acrylic(self):
+        rect = candidate_window_rect(self.FLYOUT, self.WORK_AREA, (400, 80))
+        self.assertEqual(rect, (235, 1428, 400, 80))
+        # The shell paints over the area around the search box, so the
+        # candidate window has to be beside that area, and above the taskbar.
+        self.assertLessEqual(rect[0] + rect[2], self.ACRYLIC_LEFT)
+        self.assertLessEqual(rect[1] + rect[3], self.TASKBAR_TOP)
+
+    def test_an_ordinary_host_gets_the_window_under_it(self):
+        rect = candidate_window_rect((100, 100, 900, 500), self.WORK_AREA,
+                                      (400, 80))
+        self.assertEqual(rect, (100, 508, 400, 80))
+
+    def test_an_ordinary_host_without_room_below_gets_it_on_the_work_area(self):
+        rect = candidate_window_rect((100, 1400, 900, 1516), self.WORK_AREA,
+                                      (400, 80))
+        self.assertEqual(rect, (100, 1436, 400, 80))
+
+    def test_the_window_stays_inside_the_work_area(self):
+        rect = candidate_window_rect((-50, -50, 100, 100), self.WORK_AREA,
+                                      (400, 80))
+        self.assertEqual(rect, (0, 108, 400, 80))
+
+    def test_without_a_window_to_sit_next_to_the_work_area_carries_it(self):
+        rect = candidate_window_rect((0, 0, 0, 0), self.WORK_AREA, (400, 80))
+        self.assertEqual(rect, (8, 1428, 400, 80))
 
 
 if __name__ == "__main__":
