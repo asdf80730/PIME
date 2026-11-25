@@ -92,11 +92,14 @@ impl PipeSecurityAttributes {
         // (A;;GA;;;SY) - Allow Local System
         // (A;;GA;;;BA) - Allow Built-in Administrators
         // (A;;GA;;;AC) - Allow ALL APPLICATION PACKAGES (Metro Apps)
+        // (A;;GA;;;S-1-15-2-2) - Allow ALL RESTRICTED APPLICATION PACKAGES, the
+        //                        LPAC host of the Win11 shell (SearchHost.exe,
+        //                        TextInputHost.exe); "AC" alone does not cover it
         // (A;;GA;;;<UserSid>) - Allow Current User
         // S: SACL
         // (ML;;NWNR;;;LW) - Low Mandatory Level (Integrity)
         let sddl = format!(
-            "D:(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;AC)(A;;GA;;;{})S:(ML;;NWNR;;;LW)",
+            "D:(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;AC)(A;;GA;;;S-1-15-2-2)(A;;GA;;;{})S:(ML;;NWNR;;;LW)",
             user_sid
         );
 
