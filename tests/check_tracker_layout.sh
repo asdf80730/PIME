@@ -63,10 +63,12 @@ done
 
 # One pass: for each file, whether a Status: line sits within the first 20
 # lines, whether a `## Comments` region exists and carries its AI-declaration
-# footer, and whether a blocking edge is written either way — plain
+# footer, whether a blocking edge is written either way — plain
 # `Blocked by: NN` (the wayfinder child form) or bold `**Blocked by:** NN` (the
-# form the triage records use). A frontier scan that reads only one of them sees
-# no edges at all, so both count here.
+# form the triage records use) — and the two role words themselves. A frontier
+# scan that reads only one edge form sees no edges at all, so both count here;
+# the role words ride along so the state and category vocabularies below can
+# grade them.
 rows=()
 if [ "${#files[@]}" -gt 0 ]; then
     out=$(awk '
@@ -76,9 +78,25 @@ if [ "${#files[@]}" -gt 0 ]; then
             cm[FILENAME] = 0
             fo[FILENAME] = 0
             bl[FILENAME] = 0
+            sw[FILENAME] = "-"
+            cw[FILENAME] = "-"
         }
         FNR <= 20 {
-            if ($0 ~ /^Status:[[:space:]]*[a-z]+/) st[FILENAME] = 1
+            if ($0 ~ /^Status:[[:space:]]*[a-z]+/) {
+                st[FILENAME] = 1
+                if (sw[FILENAME] == "-") {
+                    w = $0
+                    sub(/^Status:[[:space:]]*/, "", w)
+                    sub(/[[:space:]].*$/, "", w)
+                    sw[FILENAME] = w
+                }
+            }
+            if ($0 ~ /^Category:[[:space:]]*[a-z]+/ && cw[FILENAME] == "-") {
+                w = $0
+                sub(/^Category:[[:space:]]*/, "", w)
+                sub(/[[:space:]].*$/, "", w)
+                cw[FILENAME] = w
+            }
             if ($0 ~ /^(\*\*)?Blocked by:(\*\*)?[[:space:]]*[0-9]/) bl[FILENAME] = 1
         }
         $0 ~ /^## Comments/ { cm[FILENAME] = 1 }
@@ -86,7 +104,7 @@ if [ "${#files[@]}" -gt 0 ]; then
         END {
             for (i = 1; i <= n; i++) {
                 f = order[i]
-                printf "%d %d %d %d\n", st[f], cm[f], fo[f], bl[f]
+                printf "%d %d %d %d %s %s\n", st[f], cm[f], fo[f], bl[f], sw[f], cw[f]
             }
         }
     ' "${files[@]}")
@@ -95,16 +113,43 @@ fi
 
 tickets=0
 edges=0
+# The two vocabularies the tracker documents: the five state roles of
+# `docs/agents/triage-labels.md`, the two wayfinder forms
+# `docs/agents/issue-tracker.md` names, and the ledger words the existing
+# records already carry; then the two category roles plus the two in use. An
+# unknown word is a typo the frontier scan would otherwise read as an open
+# ticket forever, so it reddens; a missing `Category:` row stays tolerated,
+# the way the pre-existing check tolerates it.
+STATE_WORDS="needs-triage needs-info ready-for-agent ready-for-human wontfix claimed resolved open in-progress implemented done settled"
+CATEGORY_WORDS="bug enhancement task harness"
+in_words() { # word list
+    local needle=$1 list=$2 w
+    for w in $list; do
+        [ "$w" = "$needle" ] && return 0
+    done
+    return 1
+}
+
 for i in "${!files[@]}"; do
     file=${files[$i]}
-    row=${rows[$i]:-0 0 0 0}
+    row=${rows[$i]:-0 0 0 0 - -}
     has_status=0
     has_comments=0
     has_footer=0
     has_edge=0
-    read -r has_status has_comments has_footer has_edge <<<"$row"
+    state_word=-
+    category_word=-
+    read -r has_status has_comments has_footer has_edge state_word category_word <<<"$row"
     if [ "$has_status" -eq 0 ]; then
         printf 'missing Status: line within the first 20 lines of %s\n' "$file"
+        bad=1
+    fi
+    if [ "$state_word" != "-" ] && ! in_words "$state_word" "$STATE_WORDS"; then
+        printf 'unknown Status: word %s in %s (want one of: %s)\n' "$state_word" "$file" "$STATE_WORDS"
+        bad=1
+    fi
+    if [ "$category_word" != "-" ] && ! in_words "$category_word" "$CATEGORY_WORDS"; then
+        printf 'unknown Category: word %s in %s (want one of: %s)\n' "$category_word" "$file" "$CATEGORY_WORDS"
         bad=1
     fi
     if [ "${kinds[$i]}" = "plan" ]; then

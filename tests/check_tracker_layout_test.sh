@@ -108,7 +108,30 @@ run_gate "$d"
 check "Comments without footer" 1
 expect "names the footer rule" 'missing AI-declaration footer'
 
-# 9. An archived effort is skipped whole.
+# 9a. An unknown state word: the frontier scan would read it as an open ticket
+# forever, so the five roles of docs/agents/triage-labels.md and the two
+# wayfinder forms are the whole accepted set.
+printf 'Status: opne\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "unknown Status word" 1
+expect "names the state vocabulary" 'unknown Status: word'
+
+# 9b. An unknown category word, same reason against the two roles of the table.
+printf 'Status: resolved\nCategory: enhancment\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "unknown Category word" 1
+expect "names the category vocabulary" 'unknown Category: word'
+
+# 9c. Both words correct: green again, so the check is the word set and not the
+# mere presence of the two rows. 03-gamma still carries the footer-less Comments
+# region of case 8, so it is completed here first.
+printf 'Status: open\n\n## Comments\n\n*(Comment generated with AI assistance from omp)*\n' \
+    >"$d/.scratch/feat/issues/03-gamma.md"
+printf 'Status: ready-for-agent\nCategory: enhancement\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "the documented words pass" 0
+
+# 10. An archived effort is skipped whole.
 rm -f "$d/.scratch/feat/issues/02-beta.md" "$d/.scratch/feat/issues/03-gamma.md"
 printf 'Status: open\n\n## Comments\n\n*(Comment generated with AI assistance from omp)*\n' \
     >"$d/.scratch/feat/issues/03-gamma.md"

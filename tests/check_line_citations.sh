@@ -67,14 +67,36 @@ function is_dated(f) {
     return index(f, "docs/research/") == 1
 }
 # Line count of p, or -1 when p yields no line (missing or empty). An unwrapped
-# final line still counts, so quoting the last line is not a false red.
+# final line still counts, so quoting the last line is not a false red. Each read
+# line is kept in LINES[p, n] so the token assertion below can compare against it.
 function lines_of(p,    n, l, r) {
     if (p in CACHE) return CACHE[p]
     n = 0
-    while (1) { r = getline l < p; if (r <= 0) break; n++ }
+    while (1) { r = getline l < p; if (r <= 0) break; n++; LINES[p, n] = l }
     close(p)
     CACHE[p] = (n == 0 ? -1 : n)
+    CNT[p] = n
     return CACHE[p]
+}
+# The backticked token written right after the citation (spaces allowed), "" when
+# the tail opens with anything else: that adjacency is what makes the token the
+# gloss of the citation itself. A citation inside a list keeps the token for the
+# group, so it stays unchecked. The token has to be identifier-shaped, which drops
+# the `Name = value` style glosses too.
+function first_token(s,    t) {
+    if (match(s, /^[[:space:]]*`[^`]+`/)) {
+        t = substr(s, RSTART, RLENGTH)
+        sub(/^[[:space:]]*`/, "", t)
+        sub(/`$/, "", t)
+        if (t ~ /^[A-Za-z_][A-Za-z0-9_]*$/) return t
+    }
+    return ""
+}
+function snippet_has(p, lo, hi, tok,    i) {
+    for (i = lo; i <= hi && i <= CNT[p]; i++) {
+        if (index(LINES[p, i], tok) > 0) return 1
+    }
+    return 0
 }
 # Repo-root path for a citation name: exact, then unique suffix; "" when absent,
 # the number of matches left in AMB.
@@ -92,8 +114,11 @@ function resolve(p,    i, f, hits, cand) {
     RES[p] = (hits == 1 ? cand : "")
     return RES[p]
 }
-# One range lo[-hi] against the citation name; 0 when it resolves.
-function check(name, lo, hi,    p, n) {
+# One range lo[-hi] against the citation name; 0 when it resolves. `tail` is the
+# rest of the citing line, whose first identifier-shaped backticked token has to
+# appear inside the cited lines: an in-range number that names a neighbouring
+# line is a stale quote, and the containment check alone cannot see it.
+function check(name, lo, hi, tail,    p, n, tok) {
     checked++
     if (is_silent(name)) return 0
     p = resolve(name)
@@ -111,6 +136,11 @@ function check(name, lo, hi,    p, n) {
     n = lines_of(p)
     if (lo + 0 < 1 || lo + 0 > n || hi + 0 > n) {
         printf("broken citation: %s -> %s:%s-%s (%s has %d line(s))\n", FILENAME, name, lo, hi, p, n)
+        return 1
+    }
+    tok = first_token(tail)
+    if (tok != "" && !snippet_has(p, lo + 0, hi + 0, tok)) {
+        printf("stale citation: %s -> %s:%s-%s carries no %s\n", FILENAME, name, lo, hi, tok)
         return 1
     }
     return 0
@@ -134,7 +164,7 @@ FILENAME == "tests/check_line_citations_test.sh" { next }
         lo = b[1]
         hi = (n > 1 ? b[2] : b[1])
         last = name
-        if (check(name, lo, hi)) bad = 1
+        if (check(name, lo, hi, line)) bad = 1
         # the named range leaves the residual, so the bare pass cannot re-count it
         p = index(residual, m)
         if (p > 0) residual = substr(residual, 1, p - 1) " " substr(residual, p + length(m))
@@ -148,7 +178,7 @@ FILENAME == "tests/check_line_citations_test.sh" { next }
             n = split(m, b, "-")
             lo = b[1]
             hi = (n > 1 ? b[2] : b[1])
-            if (check(last, lo, hi)) bad = 1
+            if (check(last, lo, hi, residual)) bad = 1
         }
     }
 }

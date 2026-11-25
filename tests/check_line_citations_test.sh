@@ -171,6 +171,30 @@ printf 'x = 1  # python/target.py:99\n' > "$sandbox/tests/check_line_citations_t
 git -C "$sandbox" add python/target.py tests/test_ok.py tests/check_line_citations_test.sh
 expect 0 'the fixture file stays out of the scan'
 
+# The adjacent-gloss rule: a backticked identifier written right after the
+# citation has to appear inside the cited lines, so an in-range number that
+# quotes a neighbouring line goes red instead of riding along green.
+reset_index
+target3
+printf 'x = 1  # python/target.py:2 `second`\n' > "$sandbox/tests/test_gloss_ok.py"
+git -C "$sandbox" add python/target.py tests/test_gloss_ok.py
+expect 0 'an adjacent gloss inside the range passes'
+
+reset_index
+target3
+printf 'x = 1  # python/target.py:1 `second`\n' > "$sandbox/tests/test_gloss_stale.py"
+git -C "$sandbox" add python/target.py tests/test_gloss_stale.py
+expect_named 1 'an adjacent gloss outside the range goes red' 'stale citation'
+
+# A citation inside a list leaves its gloss to the group, so it stays unchecked:
+# only the token written right after a citation belongs to that citation.
+reset_index
+target3
+printf 'x = 1  # (python/target.py:1, 2, 3-4). `first` is the pair.\n' \
+    > "$sandbox/tests/test_gloss_group.py"
+git -C "$sandbox" add python/target.py tests/test_gloss_group.py
+expect 0 'a gloss after a citation list is left to the group'
+
 # A tree with no citation at all is not applicable rather than a vacuous pass.
 reset_index
 printf 'x = 1\n' > "$sandbox/tests/test_plain.py"
