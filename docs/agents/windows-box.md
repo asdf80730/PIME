@@ -71,6 +71,22 @@ git rev-parse HEAD      # quote this SHA in the report
 A report carries the SHA, the workflow run id and the Windows build; without
 them it is not evidence.
 
+## Where a Windows-only record settles
+
+The `verify_windows.sh` layer names are the anchors a report quotes; the two
+logging defaults of `.scratch/logging-default-on/` settle here.
+
+| Surface | Layer | Evidence |
+| --- | --- | --- |
+| launcher `--debug` default | `Rust launcher tests` | the `setup_logging` path of `PIMELauncher/src/main.rs:198-228` |
+| backend server log | `Python backend tests (bundled python.exe)` | `tests/test_server_log_rotation.py` |
+| rime log bounds | `Python backend tests (bundled python.exe)` | `tests/test_rime_log_bounds.py` |
+| tracker and citation gates | `Local issue tracker layout`, `Line citations resolve`, `Line-citation gate self-test` | `.scratch/` is git-excluded, so no CI job can reach these three |
+
+The three pages of the settings UI need no GUI run: `Get-CsE`-style checks are
+plain `unittest`, and the rime pair has no page at all (see
+`docs/agents/cinbase-config.md`).
+
 ## Win11 box checklist
 
 - Clone to a native NTFS path (`C:\src\PIME`). Never open this checkout over

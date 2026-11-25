@@ -22,6 +22,24 @@ Every table-affecting value is re-discovered by `checkConfigChange`
 attributes — see ticket 05's Comments in `.scratch/upstream-bug-backlog/issues/`
 for the loader-side surface and its pending fixes.
 
+## Where each backend opens its settings
+
+Three homes, one per backend; a key has to be present in the pair its backend
+uses, and the two lists are not shared.
+
+| Backend | Tool module | Page | Script |
+| --- | --- | --- | --- |
+| cinbase family | `python/cinbase/configtool.py` (`/config` route at `:244`, handler list at `:238-247`) | `python/cinbase/config/config.htm` | `python/cinbase/config/js/config.js` |
+| chewing | `python/input_methods/chewing/config_tool.py` (`/config` route at `:316`, handler list at `:312-320`) | `python/input_methods/chewing/config_tool.html` | `python/input_methods/chewing/js/config.js` |
+| rime, rime-cn | none: no tool module, no page | — | — |
+
+The rime pair ship only `python/input_methods/rime/ime.json` and
+`python/input_methods/rime-cn/ime.json`, whose `moduleName` resolves to the thin
+wrapper `python/input_methods/rime/rime_ime.py`; it re-exports
+`RimeTextService` (`python/rimebase/rime_service.py:64`) shared by both profiles.
+A rime-only setting is therefore a `CONFIG_RECORDS` row plus those two JSON files,
+with no page control to update.
+
 ## Adding a key is one row
 
 `INV-02` — the invariant list row in `docs/agents/invariants.md` is the sentence;
