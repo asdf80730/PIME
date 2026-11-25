@@ -34,10 +34,12 @@ uses, and the two lists are not shared.
 | rime, rime-cn | none: no tool module, no page | — | — |
 
 The rime pair ship only `python/input_methods/rime/ime.json` and
-`python/input_methods/rime-cn/ime.json`, whose `moduleName` resolves to the thin
-wrapper `python/input_methods/rime/rime_ime.py`; it re-exports
-`RimeTextService` (`python/rimebase/rime_service.py:64`) shared by both profiles.
-A rime-only setting is therefore a `CONFIG_RECORDS` row plus those two JSON files,
+`python/input_methods/rime-cn/ime.json`, each declaring `"moduleName": "rime_ime"`
+so the dispatcher loads that folder's own wrapper,
+`python/input_methods/rime/rime_ime.py` and
+`python/input_methods/rime-cn/rime_ime.py`; both re-export `RimeTextService`
+(`python/rimebase/rime_service.py:64`), which the `serviceName` field names. A
+rime-only setting is therefore a `CONFIG_RECORDS` row plus those two JSON files,
 with no page control to update.
 
 ## Adding a key is one row

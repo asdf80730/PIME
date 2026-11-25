@@ -73,18 +73,20 @@ them it is not evidence.
 
 ## Where a Windows-only record settles
 
-The `verify_windows.sh` layer names are the anchors a report quotes; the two
-logging defaults of `.scratch/logging-default-on/` settle here.
+The `verify_windows.sh` layer names are the anchors a report quotes. The rows
+below are what those layers actually execute for the logging work of
+`.scratch/logging-default-on/`; the default-on behaviour itself (D1–D3) is still
+unimplemented, so no layer asserts it yet.
 
 | Surface | Layer | Evidence |
 | --- | --- | --- |
-| launcher `--debug` default | `Rust launcher tests` | the `setup_logging` path of `PIMELauncher/src/main.rs:198-228` |
-| backend server log | `Python backend tests (bundled python.exe)` | `tests/test_server_log_rotation.py` |
+| launcher `--debug`/`--log-file` arg plumbing | `Rust launcher tests` | the `setup_logging` path of `PIMELauncher/src/main.rs:198-228` |
+| server log rotation and size caps | `Python backend tests (bundled python.exe)` | `tests/test_server_log_rotation.py` |
 | rime log bounds | `Python backend tests (bundled python.exe)` | `tests/test_rime_log_bounds.py` |
 | tracker and citation gates | `Local issue tracker layout`, `Line citations resolve`, `Line-citation gate self-test` | `.scratch/` is git-excluded, so no CI job can reach these three |
 
-The three pages of the settings UI need no GUI run: `Get-CsE`-style checks are
-plain `unittest`, and the rime pair has no page at all (see
+The settings pages need no GUI run: they are covered by plain `unittest` in
+`tests/test_config_tool_js.py`, and the rime pair has no page at all (see
 `docs/agents/cinbase-config.md`).
 
 ## Win11 box checklist
