@@ -75,8 +75,8 @@ comparison point). `upstream/master` is still `1911328a`, still tagged
 `v2.0.0-beta6`, and `git tag --sort=-creatordate` tops out there: no `v2.0.0`
 tag, so the freeze on new features still holds and the census's master-based
 verdicts still stand. Nothing merged after #1052 (2026-11-21T10:46:33Z), so the
-beta6 window is unchanged. The fork, `origin/master`, sits at `2342734d`; the
-integration tip here is `04b2f98b`.
+beta6 window is unchanged. The fork, `origin/master`, sits at `2342734d`; the integration
+tip is this branch's head at re-read time (see `git log --oneline -1`).
 
 The open queue is still 22 PRs, but the board moved: **7 are CONFLICTING** —
 #1046 #1045 #1033 #1021 #962 #898 #881 — where the 2026-11-21 reading had four.
