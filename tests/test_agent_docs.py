@@ -106,9 +106,10 @@ def submodule_paths():
         return ()
     with open(manifest, encoding="utf-8") as handle:
         return tuple(
-            line.split("=", 1)[1].strip()
+            match.group(1)
             for line in handle.read().splitlines()
-            if line.strip().startswith("path =")
+            for match in [re.match(r"^\s*path\s*=\s*(\S+)", line)]
+            if match
         )
 
 
@@ -117,12 +118,20 @@ def uninitialized_submodule(reference):
 
     The Linux job checks out only the submodule its C++ layer needs, so a
     citation into one of the others has no answer to give there; the js
-    options test skips the same way.
+    options test skips the same way. An absent directory counts the same as an
+    empty one: `actions/checkout` materialises a gitlink dir only once something
+    touches it.
     """
     for declared in submodule_paths():
         if reference == declared or reference.startswith(declared + "/"):
             directory = os.path.join(ROOT, *declared.split("/"))
-            return os.path.isdir(directory) and not os.listdir(directory)
+            if not os.path.isdir(directory):
+                return True
+            try:
+                return not os.listdir(directory)
+            except OSError:
+                # The EBADF this checkout is known for; treat it as no answer.
+                return True
     return False
 
 
