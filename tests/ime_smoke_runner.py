@@ -184,6 +184,14 @@ def service_class(module):
         and value.__name__.endswith("TextService")
     ]
     if not classes:
+        # A thin wrapper module (python/input_methods/rime/rime_ime.py and its
+        # rime-cn twin) declares the service in another module and only names
+        # it in `__all__`, so the `__module__` filter above finds nothing while
+        # the service is still importable. Take the named values in that case.
+        for name in getattr(module, "__all__", ()):
+            value = getattr(module, name, None)
+            if isinstance(value, type) and value.__name__.endswith("TextService"):
+                return value
         raise LookupError(f"no TextService subclass defined in {module.__name__}")
     return classes[0]
 

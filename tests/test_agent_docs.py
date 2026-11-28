@@ -99,6 +99,33 @@ def references(text):
         yield value
 
 
+def submodule_paths():
+    """The paths declared in `.gitmodules`, as POSIX fragments."""
+    manifest = os.path.join(ROOT, ".gitmodules")
+    if not os.path.isfile(manifest):
+        return ()
+    with open(manifest, encoding="utf-8") as handle:
+        return tuple(
+            line.split("=", 1)[1].strip()
+            for line in handle.read().splitlines()
+            if line.strip().startswith("path =")
+        )
+
+
+def uninitialized_submodule(reference):
+    """True when `reference` hangs off a declared submodule left uninitialized.
+
+    The Linux job checks out only the submodule its C++ layer needs, so a
+    citation into one of the others has no answer to give there; the js
+    options test skips the same way.
+    """
+    for declared in submodule_paths():
+        if reference == declared or reference.startswith(declared + "/"):
+            directory = os.path.join(ROOT, *declared.split("/"))
+            return os.path.isdir(directory) and not os.listdir(directory)
+    return False
+
+
 def resolves(doc_path, reference):
     """True when `reference`, read from `doc_path`, names a file that exists.
 
@@ -113,7 +140,7 @@ def resolves(doc_path, reference):
         candidate = os.path.normpath(os.path.join(base, reference))
         if os.path.isfile(candidate):
             return True
-    return False
+    return uninitialized_submodule(reference)
 
 
 def invariant_citing_files():

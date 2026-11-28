@@ -158,7 +158,9 @@ gate_run() {
 # $BUILD_DIR named after SRC; with the trailing word `wine` the build is a
 # .exe run through WINEDEBUG=-all wine, else the host binary runs directly.
 cpp_test() {
-    local src=$1 cc=$2 cc_extra=$3 includes=$4 libs=$5
+    # The trailing words are optional: the host-g++ layers pass no include or
+    # lib list, so read them defaulted under `set -u`.
+    local src=$1 cc=$2 cc_extra=${3:-} includes=${4:-} libs=${5:-}
     local wine=${6:-}
     local out="$BUILD_DIR/$(basename "$src" .cpp)"
     if [ -n "$wine" ]; then
