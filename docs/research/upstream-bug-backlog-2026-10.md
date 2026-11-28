@@ -12,7 +12,7 @@ numbers below are from `gh api` enumerations taken 2026-10-29 and read-only `git
 `upstream/master`; classification was produced by 10 parallel agents over the full corpus
 (issue bodies + all 508 comment threads, fetched locally) and spot-verified by hand (see §8).
 
-Execution order for this backlog is tracked as 22 tickets under
+Execution order for this backlog is tracked as 64 tickets under
 `.scratch/upstream-bug-backlog/issues/` (dependency-numbered; blockers first).
 
 ## TL;DR
@@ -163,12 +163,18 @@ AI-declaration footer. **14 carry a maintainer-facing close request; 5 kept the 
 never reached a candidate window). At the 2026-11-27 re-read the four watchdog rows are
 **closed by `PCMan` on 2026-11-15**, so #802 is the only one of the five still awaiting a
 human session. The two conditions that were missing are concrete, not vague:
-the watchdog rows were untestable against *this* install because its
-`python\input_methods\` holds only `chewing`, while the repo tree registers 15 services
-(including `rime`); rime ships as an optional NSIS section
-(`installer/installer.nsi:382-396`, `python\rimebase` plus `python\input_methods\rime`) that
-the checked install did not select, so a ticked rime section or a run from the repo tree
-(`python/python3/python.exe -m unittest discover -s tests -p "test_rime_app_options.py"` ->
+the watchdog rows were untestable against *this* install because a **standard** install
+copies only the `chewing` section — `installer/installer.nsi:246-247` define the STD/FULL
+install types, `chewing` is `SectionIn 1 2` (line 275) and the other thirteen python service
+sections are `SectionIn 2`, FULL only — so `python\input_methods\` there holds `__init__.py`,
+`__pycache__` and `chewing\`, with `keycodes.py`, `server.py`, `serviceManager.py`,
+`textService.py` and the `libchewing`, `opencc`, `python3` packages one level up in `python\`.
+The tree's `python/input_methods/` holds the 15 `ime.json` services (`chearray chebihua
+checj chedayi cheeng cheez cheliu chepinyin chephonetic chesimplex chewing braille_chewing
+meow rime rime-cn`), `cinbase`/`keybridge`/`rimebase` being siblings at `python/`; `meow` is
+the one service with no NSIS section, so neither install type copies it. A FULL-type install
+(or a run from the repo tree, where
+`python/python3/python.exe -m unittest discover -s tests -p "test_rime_app_options.py"` ->
 `Ran 12 tests` / `OK`) settles those four. #802 still needs a signed-in session: the
 headless probe never reached a candidate window.
 
@@ -400,3 +406,19 @@ The 49 `chewing_*` symbols the python layers call exist on both pins; `chewing_a
 - Not covered: open non-`bug`-labeled defect reports (e.g. #960 DPI, #966-era installer, all
   covered by triage doc); issues closed before the snapshot; libIME2/libchewing submodule
   interiors (not greppable from the superproject).
+
+## 9. Standing open sets (not closable from source)
+
+The sets that stay open after §2's tallies, each with the reason it cannot be closed from
+the tree alone, and the ticket that carries it.
+
+| set | n | why it is not closable from source | ticket |
+|---|---|---|---|
+| §3 fixable-here | 20 | the patch is derivable from the tree but the merge is the maintainer's step | 47 (landed set), 48 |
+| §4.1 threads still open | 5 | #199 #478 #719 #725 #802: the last comment on each is ours | 51 (done), 61 for #802 |
+| — of which pinged as close-requests | 4 + 1 | the four carry the 2026-11-26/27 pings 7198802465, 7198802948, 7198803400, 7198803925; #763 of §4.3 carries 7198804611, so this five is not the same five as the line above | 58 |
+| §4.3 dead architecture | 8 | pre-2026 launcher and libIME-era callbacks no longer exist to test | 53 |
+| §4.6 unclear | 22 | one-sentence or screenshot-only reports: a reproduction is the missing artifact | 22 |
+| §6 windows-only | 91 + 12 | desktop symptom needs a signed-in Windows session; the headless probe stops at the pipe | 22, 50, 60, 61 |
+| §7 libchewing block | 16 | read the same at the 0.12.0 pin; 14 carry `libchewing-upstream` and 2 are answered by the pin bump | 45, 49 |
+| closed-but-answered | 1 | #640's reporter answer postdates its 2026-11-15 close, so the thread is not self-describing | 63 (+ 59 for the fix) |
