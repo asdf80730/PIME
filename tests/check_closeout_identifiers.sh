@@ -43,7 +43,6 @@ gate_root 'close-out identifiers' || exit $?
 
 scratch=${1:-$DATA/.scratch}
 shift 2>/dev/null || true
-explicit_dirs=$#
 if [ ! -d "$scratch" ]; then
     printf 'SKIP  close-out identifiers (no %s in this checkout)\n' "$scratch"
     exit 125
@@ -59,10 +58,11 @@ fi
 # PR-head objects a rank-1 SHA names (31dec68, 2d160fe of #883) are absent for
 # a reason of the fetch, not of the ticket. Answer not applicable, as the no-gh
 # and empty-queue cases do, so the number stays meaningful where the objects
-# are: the main checkout and the Windows box. Only for the default search set:
-# a caller that names its own object directory (the gate's self-test does) has
-# already supplied the objects, so the surrounding fetch depth is irrelevant.
-if [ "$explicit_dirs" -eq 0 ] &&
+# are: the main checkout and the Windows box. Only when the scan is of this
+# checkout's own tracker: a caller that names its own scratch dir (the gate's
+# self-test does) supplies the objects there, so the surrounding fetch depth is
+# not the answer.
+if [ "$scratch" = "$DATA/.scratch" ] &&
         [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
     printf 'SKIP  close-out identifiers (shallow fetch: PR-head objects unfetched)\n'
     exit 125
