@@ -466,8 +466,8 @@ else
 fi
 
 CARGO=${CARGO_BIN:-$(command -v cargo 2>/dev/null || true)}
-if [ -z "$CARGO" ] && [ -x "${CARGO_HOME:-$HOME/.cargo}/bin/cargo" ]; then
-    CARGO="${CARGO_HOME:-$HOME/.cargo}/bin/cargo"
+if [ -z "$CARGO" ] && [ -x "${CARGO_HOME:-${HOME:-.}/.cargo}/bin/cargo" ]; then
+    CARGO="${CARGO_HOME:-${HOME:-.}/.cargo}/bin/cargo"
 fi
 
 if [ -n "$CARGO" ] && command -v wine >/dev/null 2>&1; then
