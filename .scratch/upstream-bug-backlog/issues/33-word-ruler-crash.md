@@ -7,7 +7,11 @@ retest is the whole job.
 
 **Blocked by:** None (can start immediately). Batch with tickets 02/22's lab session.
 
-Status: ready-for-agent
+Status: resolved (2026-11-29 — #883 closed by `PCMan` 2026-11-21 on the beta6 note; the
+      landed fix is PR #1048 (`41633702`, reset `connector_`/`state_` on a failed connect)
+      plus the libIME2 bump in PR #1047 (`eef8683c`); our PR #1042 / `959623a0` closed
+      unmerged and is superseded)
+
 Category: bug
 
 - [x] Dated retest comment on #883 (beta version named), bilingual per house pattern
