@@ -225,9 +225,11 @@ number alone does not identify which text is meant.
 **Re-read 2026-11-29 after `git fetch`.** `upstream/master` is still `1911328a`
 (= `v2.0.0-beta6`, the newest tag; no `v2.0.0` yet) and nothing merged after PR 1052
 (2026-11-21T10:46:33Z), so every §4.1 verdict above still reads the same against master.
-The five close-requested threads stay open with our ping as their last comment, and the
-#640 reopen is still unapplied (403). Queue and freeze state lives in the
-`Sync state, 2026-11-29` block of `.scratch/maintainer-plan-2026-11-13/spec.md`.
+The five still-open threads stay open with our comment as the last one — four of them carry
+the close-request ping (#199 #478 #719 #725) while #802 kept its label, and the fifth ping,
+#763, belongs to §4.3. The #640 reopen is still unapplied (403). Queue and freeze state
+lives in the `Sync state, 2026-11-29` block of
+`.scratch/maintainer-plan-2026-11-13/spec.md`.
 
 ### 4.2 Already-fixed suspects needing a Windows retest before closing (5 — a subset of §4.1's 19, not an addition; 1 still open)
 #131/#291/#292/#185 are counted above; their 2026-11-12 verdict leaned on the Rust rewrite's
@@ -414,11 +416,11 @@ the tree alone, and the ticket that carries it.
 
 | set | n | why it is not closable from source | ticket |
 |---|---|---|---|
-| §3 fixable-here | 20 | the patch is derivable from the tree but the merge is the maintainer's step | 47 (landed set), 48 |
+| §3 fixable-here | 20 | each of the 20 already has its own ticket with the upstream PR opened (06 #393 #417 #456, 07 #520, 08 and 23 #390, 09 #481, 10 #445, 11 #403, 12 #582, 13 #463 #539, 14 #525, 15 #665 #730 #710, 16 #683, 17 #826, 18 #438, 19 #639, 20 #394); the merge is upstream's step | 06–20, 23 |
 | §4.1 threads still open | 5 | #199 #478 #719 #725 #802: the last comment on each is ours | 51 (done), 61 for #802 |
 | — of which pinged as close-requests | 4 + 1 | the four carry the 2026-11-26/27 pings 7198802465, 7198802948, 7198803400, 7198803925; #763 of §4.3 carries 7198804611, so this five is not the same five as the line above | 58 |
-| §4.3 dead architecture | 8 | pre-2026 launcher and libIME-era callbacks no longer exist to test | 53 |
-| §4.6 unclear | 22 | one-sentence or screenshot-only reports: a reproduction is the missing artifact | 22 |
+| §4.3 dead architecture | 8 | pre-2026 launcher and libIME-era callbacks no longer exist to test; the 8 are the obsolete half of ticket 53's 13 | 53 |
+| §4.6 unclear | 22 | a reproduction is the missing artifact; 5 carry `act: needs-windows` (#419 #416 #721 #780 #843) and go to the lab sweep, the other 17 close on the dated comment already posted, so they own no ticket of their own | 22 (the 5), 04 (the template that stops the thin reports) |
 | §6 windows-only | 91 + 12 | desktop symptom needs a signed-in Windows session; the headless probe stops at the pipe | 22, 50, 60, 61 |
 | §7 libchewing block | 16 | read the same at the 0.12.0 pin; 14 carry `libchewing-upstream` and 2 are answered by the pin bump | 45, 49 |
 | closed-but-answered | 1 | #640's reporter answer postdates its 2026-11-15 close, so the thread is not self-describing | 63 (+ 59 for the fix) |
