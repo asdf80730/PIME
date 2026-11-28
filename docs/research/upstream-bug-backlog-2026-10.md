@@ -216,6 +216,13 @@ narrow guard (`state_ == State::Disconnected && isActivated_`), while those same
 working tree hold the widened `|| connector_ == nullptr` form from the unmerged 1042, so the
 number alone does not identify which text is meant.
 
+**Re-read 2026-11-29 after `git fetch`.** `upstream/master` is still `1911328a`
+(= `v2.0.0-beta6`, the newest tag; no `v2.0.0` yet) and nothing merged after PR 1052
+(2026-11-21T10:46:33Z), so every §4.1 verdict above still reads the same against master.
+The five close-requested threads stay open with our ping as their last comment, and the
+#640 reopen is still unapplied (403). Queue and freeze state lives in the
+`Sync state, 2026-11-29` block of `.scratch/maintainer-plan-2026-11-13/spec.md`.
+
 ### 4.2 Already-fixed suspects needing a Windows retest before closing (5 — a subset of §4.1's 19, not an addition; 1 still open)
 #131/#291/#292/#185 are counted above; their 2026-11-12 verdict leaned on the Rust rewrite's
 watchdog and each needed one human beta3 session, but `PCMan` closed all four on

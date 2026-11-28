@@ -68,3 +68,24 @@ cases stay red for the reason recorded in `.scratch/launcher-pipe-access-denied.
 `git diff --stat HEAD~1 HEAD -- PIMELauncher` over the beta6 merge is empty, so
 the sync did not touch them.
 
+## Sync state, 2026-11-29
+
+Re-read after `git fetch --all` (the 2026-11-21 block above is kept as the
+comparison point). `upstream/master` is still `1911328a`, still tagged
+`v2.0.0-beta6`, and `git tag --sort=-creatordate` tops out there: no `v2.0.0`
+tag, so the freeze on new features still holds and the census's master-based
+verdicts still stand. Nothing merged after #1052 (2026-11-21T10:46:33Z), so the
+beta6 window is unchanged. The fork, `origin/master`, sits at `2342734d`; the
+integration tip here is `04b2f98b`.
+
+The open queue is still 22 PRs, but the board moved: **7 are CONFLICTING** —
+#1046 #1045 #1033 #1021 #962 #898 #881 — where the 2026-11-21 reading had four.
+#1021 (the 中州韻 zh-TW registration) is the change: listed there in the
+stabilizing set as merge-ready, now CONFLICTING, so a release candidate needs it
+rebased. #1045 carries one FAILURE check, #898 four, #881 has no checks at all,
+and the #898 head drift (`75f4f633` vs `1e1eb9cb`) persists. The tag itself is
+the maintainer's step: the request was posted 2026-11-13 (comment 6832777950,
+70 commits since beta4 plus the rc PR list) and ticket 55 is `resolved`, so
+nothing is outstanding on this side.
+
+
