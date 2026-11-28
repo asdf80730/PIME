@@ -33,7 +33,7 @@
 #   <search-dir>   extra object directories for rank 1, default: this checkout's
 #                  `.gitmodules` paths
 # Exit codes: 0 every rank-1 SHA resolves, 1 one does not,
-# 125 not applicable (no checkout, no scratch dir, no ticket file).
+# 125 not applicable (no checkout, no scratch dir, no ticket file, shallow fetch).
 
 set -u
 
@@ -51,6 +51,16 @@ fi
 mapfile -t tickets < <(find "$scratch" -mindepth 2 -path '*/issues/*.md' | sort)
 if [ "${#tickets[@]}" -eq 0 ]; then
     printf 'SKIP  close-out identifiers (no ticket files under %s)\n' "$scratch"
+    exit 125
+fi
+
+# A CI checkout is fetched `--depth=1` on the default branch alone, so the
+# PR-head objects a rank-1 SHA names (31dec68, 2d160fe of #883) are absent for
+# a reason of the fetch, not of the ticket. Answer not applicable, as the no-gh
+# and empty-queue cases do, so the number stays meaningful where the objects
+# are: the main checkout and the Windows box.
+if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+    printf 'SKIP  close-out identifiers (shallow fetch: PR-head objects unfetched)\n'
     exit 125
 fi
 

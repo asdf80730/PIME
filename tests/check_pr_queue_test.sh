@@ -105,7 +105,12 @@ check "two PRs sharing one head" 1 "$(run_gate)"
 # 6. A row whose head is not the tip of its own local branch, then a row that
 #    matches it: the posted CI evidence belongs to the head, so a tip that has
 #    moved on is a stale trail rather than a green light.
-tip=$( cd "$ROOT" && git rev-parse local/stroke-parked 2>/dev/null )
+# `--verify` matters: a plain `git rev-parse` echoes the name for a missing ref
+# and exits 128, so on the CI checkout (detached HEAD, only `master` and
+# `origin/master` exist) the guard below read a non-empty tip and ran the two
+# cases against a branch the gate could not resolve, which turned the expected
+# red into a false green.
+tip=$( cd "$ROOT" && git rev-parse --verify --quiet 'local/stroke-parked^{commit}' )
 if [ -n "$tip" ]; then
     printf '77|0000000000000000000000000000000000000000|MERGEABLE||local/stroke-parked\n' \
         >"$SANDBOX/list"
