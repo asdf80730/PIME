@@ -102,12 +102,15 @@ def _load_config_tool():
     stub_chewing_config.chewingConfig = StubChewingConfig()
     stub_chewing_pkg.chewing_config = stub_chewing_config
     stub_im_pkg.chewing = stub_chewing_pkg
+    stub_migrate = types.ModuleType("input_methods.chewing.userphrase_migrate")
+    stub_migrate.migrate_userphrase_db = lambda path: 0
 
     injected = {
         "libchewing": stub_libchewing,
         "input_methods": stub_im_pkg,
         "input_methods.chewing": stub_chewing_pkg,
         "input_methods.chewing.chewing_config": stub_chewing_config,
+        "input_methods.chewing.userphrase_migrate": stub_migrate,
     }
     saved = {name: sys.modules.get(name) for name in injected}
     sys.modules.update(injected)
