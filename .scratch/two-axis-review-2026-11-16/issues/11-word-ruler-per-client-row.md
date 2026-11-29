@@ -3,7 +3,8 @@
 **What to build:** typing survives a ruler drag in Word with 新酷音 selected, so the
 per-window row is not left holding a composition that no longer has a context.
 
-Status: ready-for-agent
+Status: resolved (2026-11-29 — all four boxes met on the records below; PR #1042 closed
+      as covered by the merged #1048/#1047, upstream #883 closed by `PCMan` 2026-11-21)
 Category: bug
 Blocked by: None
 
@@ -98,5 +99,11 @@ at the time of writing). Gates:
 line, `check_fork_ci_noise.sh` → `NOTE` (product workflows unchanged), the declaration gate
 → `0 failed`. Body: `.scratch/pr-13-body.md`. Compare URL:
 `https://github.com/EasyIME/PIME/compare/master...asdf80730:pr/tsf-parked-connect?expand=1`.
+
+**2026-11-29 close (omp).** `gh pr view 1042` answers CLOSED with `mergeCommit: null`; the
+maintainer's final comment names the merged replacements — the parked-`Connecting` fix
+landed in #1048 and the #883 cluster in #1047 (libIME2 #16/#17) — so the fix is upstream,
+just not through this PR. `gh issue view 883` answers CLOSED. All four boxes carry their
+measured readings above. Ticket resolved.
 
 *(Comment generated with AI assistance from omp (tensorfold/Qwen3.8-Flash-Next))*

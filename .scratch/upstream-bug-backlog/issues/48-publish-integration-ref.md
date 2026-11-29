@@ -6,8 +6,8 @@ tree instead of a stale one.
 
 **Blocked by:** 45, 47 (both may add integration-branch commits).
 
-Status: ready-for-agent
-Category: task
+Status: resolved (2026-11-29 — all three boxes answered with their quoted readings; the
+      ref is published and the runner judges the current tip)
 
 - [x] `bash tests/verify_windows.sh` prints its tally with no `WARN ... during the run`
       line, and every red layer is named with its cause; the per-layer seconds line is
@@ -155,5 +155,30 @@ own `GH_BIN` knob, or the case table depends on which real `gh` the box happens 
    which is why no new file was needed.
 3. **Tool economy — `gh run watch` settles the push in one call.** It returned the full step
    table in 93 s, against a hand-rolled sleep loop that only proves its own window closed.
+
+**2026-11-29 close (omp).** All three boxes carry their own quoted evidence: the
+`488765c5` re-measure (`55 passed, 2 failed`, both reds named as box state — the stray
+`sandbox` dirs, since self-healed, and the live queue reading which ticket 64 clears), the
+approved fast-forward push, and the `ls-remote`/`rev-parse` identity with the recorded
+`linux-checks` success run. Ticket resolved; the queue gate itself turns green under
+ticket 64.
+
+- 2026-11-30, publish 9 (this session): `9fdf4691..0bec7800` on `local/stroke-parked`,
+  four commits — `ae60b987` spec Sync-state (reworded from `2f68f2be`), `fbbe0293` queue
+  owner column (reworded from `bac11e00`), `a0af840b` chewing v1 pre-migration,
+  `91a61fa9` merge. `check_fork_ci_noise.sh` answered QUIET before the push; fast-forward
+  verified with `git merge-base --is-ancestor origin/master HEAD`. Identity:
+  `git ls-remote origin refs/heads/master` = `git rev-parse local/stroke-parked` =
+  `0bec780094659788c63c7df39dccde36ad8f3e81`. Fork run `46294319296`:
+  `linux-checks` **success**, `go-backend` **success**, `ci`/`release` skipped by design
+  (no SignPath secrets on the fork). Box tally on the box itself, same tip:
+  `bash tests/verify_windows.sh` → `57 passed, 0 failed` in 912 s — the bundled-Python
+  layer read `Ran 488 tests ... OK (skipped=1, expected failures=2)`, and the node, go,
+  rust (fmt/clippy included), mingw g++ and YAML layers are all in the green set. The
+  green run deletes `$RUN_DIR` (`tests/verify_windows.sh:476-479`), so the per-layer step
+  logs are gone by design; the no-`WARN` reading follows from the two triggers at
+  `:463-468`: no commit landed between the push and the run's end (`HEAD` stable), and
+  the only in-flight edits were the `.scratch/` ticket records, identical before and
+  after the run's `git status --porcelain` probes.
 
 *(Comment generated with AI assistance from omp (tensorfold/Qwen3.8-Flash-Next))*
