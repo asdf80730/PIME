@@ -3,7 +3,9 @@
 # GraphQL fields truncate, which is how a signing FAIL and a `mergeable` that
 # never settled both slipped past a snapshot. This is the same extract in one
 # deterministic pass: one row per open PR with its head SHA, its mergeability,
-# and the conclusions of every check that reported.
+# the conclusions of every check that reported, and the login of its head
+# repository — the owner column is what tells a pushable fork head from one
+# pinned in the base repo or a stranger fork, which decides who can re-point it.
 #
 # A first-pass `UNKNOWN` is not a disposition — GitHub computes the field
 # asynchronously — so each such PR is re-read once and only the second value is
@@ -38,8 +40,8 @@ command -v "$gh_bin" >/dev/null 2>&1 || {
 # and a tab-separated row collapses its empty fields under `read`.
 rest=0
 rows=$("$gh_bin" pr list --repo "$REPO" --state open \
-    --json number,headRefOid,mergeable,statusCheckRollup,headRefName \
-    --jq '.[] | [(.number|tostring), .headRefOid, .mergeable, ([.statusCheckRollup[]? | .conclusion // .state // "?"] | join(",")), .headRefName] | join("|")' \
+    --json number,headRefOid,mergeable,statusCheckRollup,headRefName,headRepositoryOwner \
+    --jq '.[] | [(.number|tostring), .headRefOid, .mergeable, ([.statusCheckRollup[]? | .conclusion // .state // "?"] | join(",")), .headRefName, (.headRepositoryOwner.login // "?")] | join("|")' \
     2>/dev/null)
 if [ -z "$rows" ]; then
     # `gh pr list` and `gh pr view` answer through GraphQL, which a tokenless gh
@@ -51,7 +53,7 @@ if [ -z "$rows" ]; then
     # check-runs endpoint.
     rest=1
     base=$("$gh_bin" api "repos/$REPO/pulls?state=open&per_page=100" \
-        --jq '.[] | [(.number|tostring), .head.sha, (if .mergeable == null then "UNKNOWN" else (.mergeable|tostring) end), .head.ref] | join("|")' \
+        --jq '.[] | [(.number|tostring), .head.sha, (if .mergeable == null then "UNKNOWN" else (.mergeable|tostring) end), .head.ref, (.head.user.login // "?")] | join("|")' \
         2>/dev/null)
     # A tokenless box gets 60 REST calls per hour per IP, and one exhausted
     # window answers the limit body instead of the array. That is not a red row:
@@ -62,7 +64,7 @@ if [ -z "$rows" ]; then
             exit 125 ;;
     esac
     rows=""
-    while IFS='|' read -r number sha mergeable branch; do
+    while IFS='|' read -r number sha mergeable branch owner; do
         [ -n "$number" ] || continue
         checks=$("$gh_bin" api "repos/$REPO/commits/$sha/check-runs" \
             --jq '[.check_runs[]? | .conclusion // .status // "?"] | join(",")' 2>/dev/null)
@@ -77,7 +79,7 @@ if [ -z "$rows" ]; then
                 printf 'SKIP  PR queue (REST limit reached on #%s: %s)\n' "$number" "$mergeable"
                 exit 125 ;;
         esac
-        rows+="${number}|${sha}|${mergeable}|${checks:-none}|${branch}"$'\n'
+        rows+="${number}|${sha}|${mergeable}|${checks:-none}|${branch}|${owner}"$'\n'
     done <<< "$base"
     rows=${rows%$'\n'}
 fi
@@ -90,7 +92,7 @@ bad=0
 seen=0
 head_nums=()
 head_shas=()
-while IFS='|' read -r number sha mergeable checks branch; do
+while IFS='|' read -r number sha mergeable checks branch owner; do
     [ -n "$number" ] || continue
     seen=$((seen + 1))
     if [ -z "$sha" ] || [ "$sha" = "null" ]; then
@@ -135,8 +137,8 @@ while IFS='|' read -r number sha mergeable checks branch; do
             "$number" "${sha:0:8}" "$branch" "${local_sha:0:8}"
         bad=1
     fi
-    printf '#%s %s mergeable=%s checks=%s\n' \
-        "$number" "${sha:0:8}" "$mergeable" "${checks:-none}"
+    printf '#%s %s mergeable=%s checks=%s owner=%s\n' \
+        "$number" "${sha:0:8}" "$mergeable" "${checks:-none}" "${owner:-?}"
 done <<< "$rows"
 
 if [ "$bad" -ne 0 ]; then
