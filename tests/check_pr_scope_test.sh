@@ -42,24 +42,54 @@ work_go=$tmp/go
 branch_go2=selftest/scope-go2.$$
 work_go2=$tmp/go2
 
-# The trap runs after the summary line, so every command here is silenced: a
-# tail of the run then ends on `N failed, M skipped` instead of git bookkeeping.
+# The trap runs after the summary line, so the removals print only on failure:
+# a tail of the run then ends on `N failed, M skipped` instead of git bookkeeping.
+rm_work() {
+    git worktree remove --force "$1" || printf 'WARN  worktree remove failed: %s\n' "$1"
+}
+
 cleanup() {
-    git worktree remove --force "$work_bad" >/dev/null 2>&1
-    git worktree remove --force "$work_detached" >/dev/null 2>&1
-    git worktree remove --force "$work_ok" >/dev/null 2>&1
-    git worktree remove --force "$work_pyc" >/dev/null 2>&1
-    git worktree remove --force "$work_sym" >/dev/null 2>&1
-    git worktree remove --force "$work_state" >/dev/null 2>&1
-    git worktree remove --force "$work_pr" >/dev/null 2>&1
-    git worktree remove --force "$work_go" >/dev/null 2>&1
-    git worktree remove --force "$work_go2" >/dev/null 2>&1
+    # Called twice by design: the direct call at the tail, and the trap for the
+    # paths that jump straight out. `cleaned` makes the second pass a no-op.
+    [ -n "${cleaned:-}" ] && return 0
+    cleaned=1
+    rm_work "$work_bad"
+    rm_work "$work_detached"
+    rm_work "$work_ok"
+    rm_work "$work_pyc"
+    rm_work "$work_sym"
+    rm_work "$work_state"
+    rm_work "$work_pr"
+    rm_work "$work_go"
+    rm_work "$work_go2"
     git worktree prune >/dev/null 2>&1
     git branch -D "$branch_bad" "$branch_ok" "$branch_pyc" "$branch_sym" \
         "$branch_state" "$branch_pr" "$branch_go" "$branch_go2" >/dev/null 2>&1
     rm -rf "$tmp"
 }
 trap cleanup EXIT
+
+# A run killed before its EXIT trap leaves its sandbox registered in the shared
+# object store, and `check_worktree_hygiene.sh` counts every one of those as a
+# STRAY, so one killed run reddens every later run. Sweep the sibling sandboxes
+# of this one first: the same nine fixtures, then the directory, then the
+# registrations.
+sweep_leftovers() {
+    local parent base d w
+    parent=$(dirname "$tmp")
+    base=$(basename "$tmp")
+    base=${base%%.*}
+    for d in "$parent/$base".*; do
+        [ -d "$d" ] || continue
+        [ "$d" = "$tmp" ] && continue
+        for w in bad detached ok pyc sym state pr go go2; do
+            git worktree remove --force "$d/$w" >/dev/null 2>&1
+        done
+        rm -rf "$d"
+    done
+    git worktree prune >/dev/null 2>&1
+}
+sweep_leftovers
 
 failures=0
 skipped=0
@@ -256,6 +286,10 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         skipped=$((skipped + 1))
     fi
 fi
+
+# Called directly because this box's non-PTY shell does not run EXIT traps: the
+# tail then matches the CI bash, which takes the trap path.
+cleanup
 
 printf '%d failed, %d skipped\n' "$failures" "$skipped"
 [ "$failures" -eq 0 ]
