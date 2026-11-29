@@ -85,7 +85,9 @@ suite_log=$(git -C "$root" rev-parse --absolute-git-dir)/pime-pre-commit-suite.l
 tree_state() {
     # Only the untracked entries: "new file left behind" is the whole question,
     # and the M/?? mix of a sibling writer in this checkout stays out of it.
-    git -C "$root" status --porcelain -- python node go-backend | grep -E '^\?\? ' || true
+    # Watch both the product trees and the repo root (e.g. stray chewing-deleted.dat).
+    git -C "$root" status --porcelain --untracked-files=normal \
+        | grep -E '^\?\? ([^/]+$|(python|node|go-backend)/)' || true
 }
 before_state=$(tree_state)
 if ! (cd "$root" && "$py" -m unittest discover -s tests -p 'test_*.py' >"$suite_log" 2>&1); then

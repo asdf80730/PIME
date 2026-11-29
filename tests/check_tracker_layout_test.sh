@@ -131,6 +131,21 @@ printf 'Status: ready-for-agent\nCategory: enhancement\n' >"$d/.scratch/feat/iss
 run_gate "$d"
 check "the documented words pass" 0
 
+# 9d. All checklist boxes checked yet Status: stays open: catches tickets whose
+# work landed without flipping Status: to resolved.
+printf 'Status: ready-for-agent\nCategory: bug\n\n- [x] first\n- [x] second\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "all boxes checked with open Status fails" 1
+expect "names stale open Status" 'stale open Status:'
+
+# 9e. Partial checklist with open Status, or full checklist with resolved Status, both pass.
+printf 'Status: ready-for-agent\nCategory: bug\n\n- [x] first\n- [ ] second\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "partial checklist with open Status passes" 0
+printf 'Status: resolved\nCategory: bug\n\n- [x] first\n- [x] second\n' >"$d/.scratch/feat/issues/04-delta.md"
+run_gate "$d"
+check "all boxes checked with resolved Status passes" 0
+
 # 10. An archived effort is skipped whole.
 rm -f "$d/.scratch/feat/issues/02-beta.md" "$d/.scratch/feat/issues/03-gamma.md"
 printf 'Status: open\n\n## Comments\n\n*(Comment generated with AI assistance from omp)*\n' \

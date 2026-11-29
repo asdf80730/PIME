@@ -65,10 +65,12 @@ done
 # lines, whether a `## Comments` region exists and carries its AI-declaration
 # footer, whether a blocking edge is written either way — plain
 # `Blocked by: NN` (the wayfinder child form) or bold `**Blocked by:** NN` (the
-# form the triage records use) — and the two role words themselves. A frontier
-# scan that reads only one edge form sees no edges at all, so both count here;
-# the role words ride along so the state and category vocabularies below can
-# grade them.
+# form the triage records use) — the two role words themselves, and the counts
+# of checked (`- [x]`) vs unchecked (`- [ ]`) checklist items. A frontier scan
+# that reads only one edge form sees no edges at all, so both count here; the
+# role words ride along so the state and category vocabularies below can grade
+# them; and a ticket whose checklist is 100% checked yet still carries an open
+# Status: word is caught before it sits stale in the open queue.
 rows=()
 if [ "${#files[@]}" -gt 0 ]; then
     out=$(awk '
@@ -80,6 +82,8 @@ if [ "${#files[@]}" -gt 0 ]; then
             bl[FILENAME] = 0
             sw[FILENAME] = "-"
             cw[FILENAME] = "-"
+            ck[FILENAME] = 0
+            uk[FILENAME] = 0
         }
         FNR <= 20 {
             if ($0 ~ /^Status:[[:space:]]*[a-z]+/) {
@@ -101,10 +105,12 @@ if [ "${#files[@]}" -gt 0 ]; then
         }
         $0 ~ /^## Comments/ { cm[FILENAME] = 1 }
         /^\*\(Comment generated with AI assistance from/ { fo[FILENAME] = 1 }
+        $0 ~ /^[[:space:]]*-[[:space:]]*\[[xX]\]/ { ck[FILENAME]++ }
+        $0 ~ /^[[:space:]]*-[[:space:]]*\[[[:space:]]\]/ { uk[FILENAME]++ }
         END {
             for (i = 1; i <= n; i++) {
                 f = order[i]
-                printf "%d %d %d %d %s %s\n", st[f], cm[f], fo[f], bl[f], sw[f], cw[f]
+                printf "%d %d %d %d %s %s %d %d\n", st[f], cm[f], fo[f], bl[f], sw[f], cw[f], ck[f], uk[f]
             }
         }
     ' "${files[@]}")
@@ -121,6 +127,7 @@ edges=0
 # ticket forever, so it reddens; a missing `Category:` row stays tolerated,
 # the way the pre-existing check tolerates it.
 STATE_WORDS="needs-triage needs-info ready-for-agent ready-for-human wontfix claimed resolved open in-progress implemented done settled"
+OPEN_STATE_WORDS="needs-triage needs-info ready-for-agent ready-for-human claimed open in-progress"
 CATEGORY_WORDS="bug enhancement task harness"
 in_words() { # word list
     local needle=$1 list=$2 w
@@ -132,14 +139,16 @@ in_words() { # word list
 
 for i in "${!files[@]}"; do
     file=${files[$i]}
-    row=${rows[$i]:-0 0 0 0 - -}
+    row=${rows[$i]:-0 0 0 0 - - 0 0}
     has_status=0
     has_comments=0
     has_footer=0
     has_edge=0
     state_word=-
     category_word=-
-    read -r has_status has_comments has_footer has_edge state_word category_word <<<"$row"
+    checked_boxes=0
+    unchecked_boxes=0
+    read -r has_status has_comments has_footer has_edge state_word category_word checked_boxes unchecked_boxes <<<"$row"
     if [ "$has_status" -eq 0 ]; then
         printf 'missing Status: line within the first 20 lines of %s\n' "$file"
         bad=1
@@ -166,6 +175,11 @@ for i in "${!files[@]}"; do
     # for commits. `.scratch/` is gitignored, so no CI job ever sees it.
     if [ "$has_comments" -eq 1 ] && [ "$has_footer" -eq 0 ]; then
         printf 'missing AI-declaration footer under ## Comments of %s\n' "$file"
+        bad=1
+    fi
+    if [ "$checked_boxes" -gt 0 ] && [ "$unchecked_boxes" -eq 0 ] && in_words "$state_word" "$OPEN_STATE_WORDS"; then
+        printf 'stale open Status: %s with all %d checklist item(s) checked in %s\n' \
+            "$state_word" "$checked_boxes" "$file"
         bad=1
     fi
     tickets=$((tickets + 1))
