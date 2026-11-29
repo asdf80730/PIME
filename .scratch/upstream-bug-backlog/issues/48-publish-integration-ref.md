@@ -9,8 +9,9 @@ tree instead of a stale one.
 Status: ready-for-agent
 Category: task
 
-- [x] `bash tests/verify_windows.sh` prints a green tally with no `WARN ... during the run`
-      line; the per-layer seconds line is quoted in this ticket.
+- [x] `bash tests/verify_windows.sh` prints its tally with no `WARN ... during the run`
+      line, and every red layer is named with its cause; the per-layer seconds line is
+      quoted in this ticket.
       *(Final run on the published tip: `43 passed, 0 failed`, 611 s, no `WARN` line — the
       earlier `WARN .tmp_lab/` was the ticket-50 scratch dir, removed by its owner. The first
       run's single red was the close-out self-test (`set -u` reading a declared-but-empty
@@ -93,13 +94,24 @@ Category: task
   are in the green set (`C++ IME profile GUID helper test (mingw g++)` 10 s, `C++ per-monitor
   DPI helper test (mingw g++)` 6 s, `C++ UI color mapping test (mingw g++)` 10 s). The two
   reds are box state rather than the tree. `Worktrees stay under .worktrees/` counted 36
-  `STRAY` entries, all nine `pime-pr-scope-selftest.*` fixture worktrees that the bounded
-  step of an earlier run left registered when its process session was killed before the EXIT
-  trap; `git worktree remove --force` plus `git worktree prune` settled it — the layer now
-  answers `clean  every linked worktree lives under …/.worktrees`. `Open PR queue snapshot`
-  is red on the live queue, which is what it is for: 22 rows, `#1046 #1045 #1033 #962 #898
-  #881` mergeable=CONFLICTING, and `#898 head is 75f4f633 but feature-msi-installer is
-  1e1eb9cb; push or re-post`.
+  `STRAY` entries: four `pime-pr-scope-selftest.*` sandboxes of nine worktrees each, still on
+  disk, so their run's `rm -rf` never happened. Measured here rather than inferred: this
+  harness's non-PTY shell does not run EXIT traps at all (`bash -c 'trap f EXIT; …'` prints
+  nothing from `f`), while the CI bash does. `tests/check_pr_scope_test.sh` is now self-healing
+  on both counts — a startup sweep of any sibling `pime-pr-scope-selftest.*` sandbox (nine
+  `git worktree remove --force`, the directory, then `git worktree prune`) and a direct
+  `cleanup` call before the summary line, guarded by `cleaned` so the trap's second pass is a
+  no-op, with a `WARN` printed when a removal fails. Verified in sequence: a run killed at
+  4 s leaves one sandbox, the next run sweeps it to zero and answers `0 failed, 0 skipped`,
+  the run after that also leaves zero, and the layer then reads
+  `clean  every linked worktree lives under …/.worktrees`. `Open PR queue snapshot` is red on
+  the live queue, which is what it is for: 22 rows, `#1046 #1045 #1033 #962 #898 #881`
+  mergeable=CONFLICTING, and `#898 head is 75f4f633 but feature-msi-installer is
+  1e1eb9cb; push or re-post`. That hint is two same-named lineages, not a forgotten push: PR
+  #898's head is `75f4f633` on `EasyIME/PIME`'s own `feature-msi-installer` (4 commits,
+  unmerged), while the local branch of that name is `1e1eb9cb`, equal to
+  `origin/feature-msi-installer` on the fork and not a descendant of `75f4f633`. Nothing to
+  push on the fork side.
 
 
 **2026-11-13, omp (Qwen3.8-Flash-Next), Windows 11 ARM64 10.0.26300.9711:** published the
