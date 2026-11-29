@@ -95,9 +95,10 @@ Category: task
   DPI helper test (mingw g++)` 6 s, `C++ UI color mapping test (mingw g++)` 10 s). The two
   reds are box state rather than the tree. `Worktrees stay under .worktrees/` counted 36
   `STRAY` entries: four `pime-pr-scope-selftest.*` sandboxes of nine worktrees each, still on
-  disk, so their run's `rm -rf` never happened. Measured here rather than inferred: this
-  harness's non-PTY shell does not run EXIT traps at all (`bash -c 'trap f EXIT; …'` prints
-  nothing from `f`), while the CI bash does. `tests/check_pr_scope_test.sh` is now self-healing
+  disk, so their run's `rm -rf` never happened. Measured here rather than inferred: the shell
+  this harness invokes does not run EXIT traps (`bash -c 'trap f EXIT; …'` printed nothing from
+  `f`, and the `bash -x` trace of the self-test ends at its last command with no trap lines),
+  while the CI bash does. `tests/check_pr_scope_test.sh` is now self-healing
   on both counts — a startup sweep of any sibling `pime-pr-scope-selftest.*` sandbox (nine
   `git worktree remove --force`, the directory, then `git worktree prune`) and a direct
   `cleanup` call before the summary line, guarded by `cleaned` so the trap's second pass is a
