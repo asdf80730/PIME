@@ -80,6 +80,8 @@ tip is this branch's head at re-read time (see `git log --oneline -1`).
 
 The open queue is still 22 PRs, but the board moved: **7 are CONFLICTING** —
 #1046 #1045 #1033 #1021 #962 #898 #881 — where the 2026-11-21 reading had four.
+#962 is since MERGED, so it needs no rebase; the live re-read that settled the
+heads replaced its slot with #1032, head `7f5940b9`, MERGEABLE.
 #1021 (the 中州韻 zh-TW registration) is the change: listed there in the
 stabilizing set as merge-ready, now CONFLICTING, so a release candidate needs it
 rebased. #1045 carries one FAILURE check, #898 four, #881 has no checks at all,
@@ -87,5 +89,21 @@ and the #898 head drift (`75f4f633` vs `1e1eb9cb`) persists. The tag itself is
 the maintainer's step: the request was posted 2026-11-13 (comment 6832777950,
 70 commits since beta4 plus the rc PR list) and ticket 55 is `resolved`, so
 nothing is outstanding on this side.
+
+Queue worked on 2026-11-29 under ticket 64: `tests/check_pr_queue.sh` reads
+**24 open PRs** and goes green (rc 0). Of the seven conflicting numbers, the
+three fork-side ones are rebased onto `1911328a` and now MERGEABLE with fresh
+heads — #1033 `7d6417e4` → `203f69aa`, #1032 `c8784523` → `7f5940b9`, #1021
+`97af092b` → `f566dbbe`. The other four still carry their old heads because the
+head refs live in the base repo and `asdf80730` has no write there (`git push`
+403, `gh api` PATCH 404); rebased tips are staged on the fork for a writer:
+#1046 `d507ff33` (rebased `30570df6`), #1045 `4903c9df` (rebased `db7d8a1a`),
+#898 `75f4f633` (rebased `aacfc465`), #881 `948f8db9` on `omni624562/PIME`
+(rebased `b707d406`, still no checks). #898 takes the single-head option: the
+local `feature-msi-installer` is reset to `75f4f633`, the head the four FAILURE
+checks were posted under, so head and CI evidence agree. Those FAILURE jobs
+and #1045's single FAILURE are all `ci / build-and-sign`: #898 twice with the
+SignPath request ending "final status Failed", #1045 with the submit step
+naming an artifact id (`14647022523`) that was never published by the run.
 
 
