@@ -171,23 +171,74 @@ USAGE:
 OPTIONS:
     /console            Open a console window with live DEBUG logs
     /log-file <PATH>    Dump DEBUG logs to the specified file (or /log-file=<PATH>)
+    EnableLogging=1     Without /log-file, this HKLM\Software\PIME value selects
+                        %LOCALAPPDATA%\PIME\Logs\launcher.log
     /quit               Gracefully terminate running PIMELauncher instance
     /help, /?           Print this help message
 "#
     );
 }
 
-fn open_log_file(path_str: &str) -> Option<std::fs::File> {
-    let path = std::path::Path::new(path_str);
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+/// The capped append-only writer behind the file layer: one live file
+/// plus `LOG_BACKUP_COUNT` numbered backups, in the `RotatingFileHandler`
+/// style of `python/server.py`.
+struct RotatingFile {
+    file: std::fs::File,
+    path: std::path::PathBuf,
+    written: u64,
+}
+
+impl RotatingFile {
+    fn open(path: &std::path::Path) -> std::io::Result<Self> {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
+        let written = file.metadata().map(|m| m.len()).unwrap_or(0);
+        Ok(Self {
+            file,
+            path: path.to_path_buf(),
+            written,
+        })
     }
-    match std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        Ok(file) => Some(file),
+
+    /// `launcher.log` fills, becomes `launcher.log.1`; the previous `.1`
+    /// is replaced by the rename, so the folder holds at most the two files.
+    fn rotate(&mut self) -> std::io::Result<()> {
+        use std::io::Write;
+        self.file.flush()?;
+        let backup = format!("{}.{}", self.path.display(), LOG_BACKUP_COUNT);
+        std::fs::rename(&self.path, &backup)?;
+        self.file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
+        self.written = 0;
+        Ok(())
+    }
+}
+
+impl std::io::Write for RotatingFile {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.written >= LOG_MAX_BYTES {
+            self.rotate()?;
+        }
+        let n = self.file.write(buf)?;
+        self.written += n as u64;
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
+}
+
+fn open_log_file(path_str: &str) -> Option<RotatingFile> {
+    match RotatingFile::open(std::path::Path::new(path_str)) {
+        Ok(writer) => Some(writer),
         Err(e) => {
             eprintln!("Failed to open log file {}: {}", path_str, e);
             None
