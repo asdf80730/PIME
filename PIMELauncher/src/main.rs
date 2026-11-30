@@ -210,7 +210,7 @@ impl RotatingFile {
     fn rotate(&mut self) -> std::io::Result<()> {
         use std::io::Write;
         self.file.flush()?;
-        let backup = format!("{}.{}", self.path.display(), LOG_BACKUP_COUNT);
+        let backup = format!("{}.{}", self.path.display(), LOG_BACKUP_SUFFIX);
         std::fs::rename(&self.path, &backup)?;
         self.file = std::fs::OpenOptions::new()
             .create(true)
@@ -248,14 +248,24 @@ fn open_log_file(path_str: &str) -> Option<RotatingFile> {
 
 /// Cap for the default launcher trace file, in the `LOG_MAX_BYTES` /
 /// `LOG_BACKUP_COUNT` style of `python/server.py`: one rotation backup
-/// keeps the Logs folder bounded beside `python_backend.log`.
+/// keeps the Logs folder bounded beside `python_backend.log`. The cap is
+/// per-process and the watchdog and its worker each run one writer into the
+/// same file, so the live `launcher.log` is bounded by `2 * LOG_MAX_BYTES`.
 const LOG_MAX_BYTES: u64 = 1_000_000;
+/// How many numbered backups the writer keeps, the `backupCount` of the
+/// `RotatingFileHandler` style; read by the size-cap test beside the live
+/// file, while the rename itself uses [`LOG_BACKUP_SUFFIX`].
+#[cfg(test)]
 const LOG_BACKUP_COUNT: u32 = 1;
+/// The suffix of the one numbered backup: `launcher.log` rotates to
+/// `launcher.log.1`, the index this writer renames to.
+const LOG_BACKUP_SUFFIX: u32 = 1;
 
 /// Maps the install-time `EnableLogging` value to the default trace path:
-/// `"1"` is on, `"0"`, an unknown value, or an absent value is off.
-fn default_log_path_for(value: Option<&str>) -> Option<String> {
-    if value? != "1" {
+/// `"1"` is on, `"0"`, an unknown value, or the empty string (no value read)
+/// is off.
+fn default_log_path_for(value: &str) -> Option<String> {
+    if value != "1" {
         return None;
     }
     let local = std::env::var("LOCALAPPDATA").ok()?;
@@ -273,7 +283,7 @@ fn default_log_path_for(value: Option<&str>) -> Option<String> {
 /// the shared `pime_logging_value` helper (same key, value name and
 /// `KEY_WOW64_64KEY` view as the child-env entry beside it).
 fn default_log_path() -> Option<String> {
-    default_log_path_for(Some(pime_logging_value().as_str()))
+    default_log_path_for(pime_logging_value().as_str())
 }
 
 fn setup_logging(args: &LauncherArgs) {
@@ -562,7 +572,7 @@ mod tests {
         // The install-time "EnableLogging" value decides the default file:
         // "1" yields the launcher trace beside python_backend.log,
         // "0" or an absent value writes nothing.
-        let on = default_log_path_for(Some("1")).expect("value 1 turns the default on");
+        let on = default_log_path_for("1").expect("value 1 turns the default on");
         assert!(
             on.ends_with(r"PIME\Logs\launcher.log") || on.ends_with("PIME/Logs/launcher.log"),
             "unexpected default path {on}"
@@ -574,9 +584,9 @@ mod tests {
             .map(|s| s.to_string());
         assert_eq!(name.as_deref(), Some("launcher.log"));
         assert_ne!(name.as_deref(), Some("python_backend.log"));
-        assert_eq!(default_log_path_for(Some("0")), None);
-        assert_eq!(default_log_path_for(None), None);
-        assert_eq!(default_log_path_for(Some("2")), None);
+        assert_eq!(default_log_path_for("0"), None);
+        assert_eq!(default_log_path_for(""), None);
+        assert_eq!(default_log_path_for("2"), None);
     }
 
     #[test]
@@ -634,13 +644,13 @@ mod tests {
                 info!("0123456789012345678901234567890123456789012345678901234567");
             }
         });
-        // Bound beside python_backend.log: the live file plus exactly one
-        // `.1` backup, no fifth unbounded file.
+        // Bound beside python_backend.log: the live file plus exactly
+        // `LOG_BACKUP_COUNT` numbered backups, no fifth unbounded file.
         let files: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
             .map(|e| e.unwrap().file_name())
             .collect();
-        assert_eq!(files.len(), 2);
+        assert_eq!(files.len(), (LOG_BACKUP_COUNT + 1) as usize);
         assert!(std::fs::metadata(&path).unwrap().len() <= LOG_MAX_BYTES);
         assert!(dir.path().join("launcher.log.1").exists());
         assert!(!dir.path().join("launcher.log.2").exists());
