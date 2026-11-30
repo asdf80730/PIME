@@ -28,6 +28,7 @@ try:
     from cinbase.config import CIN_BASE_CONFIG, CONFIG_RECORDS, selKeys
 except ModuleNotFoundError:
     from config import CIN_BASE_CONFIG, CONFIG_RECORDS, selKeys
+from pimepaths import localappdata, tempdir
 
 cfg = CIN_BASE_CONFIG
 cfg.imeDirName = sys.argv[2]
@@ -46,6 +47,11 @@ else:
 
 COOKIE_ID = "cinbase_config_token"
 SERVER_TIMEOUT = 120
+# the paste-back block is one screen, so each file section keeps only this
+# many of its newest lines (see LogsHandler)
+LOG_TAIL_LINES = 20
+# the rime glog prefix bounded by the newest-N prune of python/rimebase/librime.py
+ENGINE_LOG_PREFIX = "Rime.PIME.log."
 
 
 # syspath 參數可包含多個路徑，用 ; 分隔
@@ -211,6 +217,59 @@ class ConfigHandler(BaseHandler):
 
 
 
+def _log_tail(path):
+    """The newest LOG_TAIL_LINES lines of one log file, [] when it is absent."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    return lines[-LOG_TAIL_LINES:]
+
+
+def _debug_log_dict(path):
+    """The module's debug.json as a dict, {} when it was never written."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _engine_log_count():
+    """How many rime glog files the newest-N prune is bounding in the temp dir."""
+    try:
+        names = os.listdir(tempdir())
+    except OSError:
+        return 0
+    return sum(1 for name in names if name.startswith(ENGINE_LOG_PREFIX))
+
+
+class LogsHandler(BaseHandler):
+    """The paste-back log text for the settings page, one bounded tail per file.
+
+    Every section is present even when its file is missing — a named empty,
+    never an omitted key and never an error — so the page renders one block
+    with no branching. The rime engine is a count, not contents: its newest-N
+    prune already bounds those files and they are not ours to reformat.
+    """
+
+    @tornado.web.authenticated
+    def get(self):
+        logs_dir = os.path.join(localappdata(), "PIME", "Logs")
+        self.write({
+            "backendLog": _log_tail(os.path.join(logs_dir, "python_backend.log")),
+            "launcherLog": _log_tail(os.path.join(logs_dir, "launcher.log")),
+            "debug": _debug_log_dict(os.path.join(cfg.getConfigDir(), "debug.json")),
+            "engineLogs": _engine_log_count(),
+        })
+
+    # the same authenticated shape as /config: an anonymous non-GET is a 403
+    @tornado.web.authenticated
+    def post(self):
+        self.get()
+
+
 class LoginHandler(BaseHandler):
 
     def post(self, page_name):
@@ -242,6 +301,7 @@ class ConfigApp(tornado.web.Application):
             (r"/(icon.ico)", NoCacheStaticFileHandler, {"path": current_ime_dir}),
             (r"/(version.txt)", NoCacheStaticFileHandler, {"path": os.path.join(current_dir, "../../")}),
             (r"/config", ConfigHandler),  # main configuration handler
+            (r"/logs", LogsHandler),  # the paste-back log preview
             (r"/keep_alive", KeepAliveHandler),  # keep the api server alive
             (r"/login/(.*)", LoginHandler)  # authentication
         ]
