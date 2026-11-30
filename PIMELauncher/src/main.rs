@@ -171,8 +171,8 @@ USAGE:
 OPTIONS:
     /console            Open a console window with live DEBUG logs
     /log-file <PATH>    Dump DEBUG logs to the specified file (or /log-file=<PATH>)
-    EnableLogging=1     Without /log-file, this HKLM\Software\PIME value selects
-                        %LOCALAPPDATA%\PIME\Logs\launcher.log
+    EnableLogging=1     Without /console or /log-file, this HKLM\Software\PIME
+                        value selects %LOCALAPPDATA%\PIME\Logs\launcher.log
     /quit               Gracefully terminate running PIMELauncher instance
     /help, /?           Print this help message
 "#
@@ -286,6 +286,20 @@ fn default_log_path() -> Option<String> {
     default_log_path_for(pime_logging_value().as_str())
 }
 
+/// The file layer's path for one parsed argument set, the rule `setup_logging`
+/// applies: an explicit `/log-file` wins, else the install-time default
+/// answers only when neither `/console` nor `/log-file` was given, so an
+/// explicit `/console` run prints to the console and writes no file.
+fn log_path_for(args: &LauncherArgs) -> Option<String> {
+    if let Some(path) = &args.log_file {
+        return Some(path.clone());
+    }
+    if args.show_console {
+        return None;
+    }
+    default_log_path()
+}
+
 fn setup_logging(args: &LauncherArgs) {
     use tracing_subscriber::filter::LevelFilter;
     use tracing_subscriber::layer::SubscriberExt;
@@ -297,7 +311,7 @@ fn setup_logging(args: &LauncherArgs) {
             .with_writer(std::io::stdout)
     });
 
-    let log_path = args.log_file.clone().or_else(default_log_path);
+    let log_path = log_path_for(args);
     let file_layer = log_path.as_deref().and_then(open_log_file).map(|file| {
         tracing_subscriber::fmt::layer()
             .with_ansi(false)
@@ -587,6 +601,30 @@ mod tests {
         assert_eq!(default_log_path_for("0"), None);
         assert_eq!(default_log_path_for(""), None);
         assert_eq!(default_log_path_for("2"), None);
+    }
+
+    #[test]
+    fn test_log_path_for_follows_the_three_arms() {
+        // /console alone: the console layer prints and no file is created —
+        // the install-time default applies only when neither /console nor
+        // /log-file was given.
+        let console = LauncherArgs {
+            show_console: true,
+            ..Default::default()
+        };
+        assert_eq!(log_path_for(&console), None);
+
+        // An explicit /log-file still wins, over the console arm and over
+        // the install-time default alike.
+        let explicit = LauncherArgs {
+            show_console: true,
+            log_file: Some("custom.log".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(log_path_for(&explicit).as_deref(), Some("custom.log"));
+
+        // A bare run answers exactly the registry-backed default.
+        assert_eq!(log_path_for(&LauncherArgs::default()), default_log_path());
     }
 
     #[test]
