@@ -47,6 +47,13 @@ from pimepaths import localappdata
 LOG_MAX_BYTES = 1000000
 LOG_BACKUP_COUNT = 3
 
+# The one install-time answer, parsed once beside the rotating handler's
+# bounds: the launcher passes HKLM\Software\PIME -> EnableLogging to every
+# backend child as the env ``PIME_LOGGING`` ("1" on, "0" off).  The cinbase
+# core derives ``DEBUG_MODE`` from this value, so both readers of the log
+# layers share one source.  An absent env is the un-installed tree: off.
+PIME_LOGGING_ENABLED = os.environ.get("PIME_LOGGING", "0") == "1"
+
 
 def append_error_log(message):
     try:
