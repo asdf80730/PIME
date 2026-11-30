@@ -139,14 +139,33 @@ printf 'x = 1  # target.py:2\n' > "$sandbox/tests/test_ambiguous.py"
 git -C "$sandbox" add python/target.py python/other/target.py tests/test_ambiguous.py
 expect_named 1 'a duplicated basename is reported ambiguous' 'ambiguous citation'
 
-# A dated snapshot pins only the existence of its target: the numbering it quoted
-# belongs to its own reading, which a later refactor legitimately moves.
+# A dated snapshot pins its target by existence — with one mechanical half: a
+# citation whose number cannot fit a `docs/agents/` target is a red, since that is
+# the live reference set a split or merge moves. The numbering of every other target
+# belongs to the reading that made it, which a later refactor legitimately shifts.
 reset_index
 target3
 mkdir -p "$sandbox/docs/research"
 printf 'See target.py:9 for the field.\n' > "$sandbox/docs/research/snapshot.md"
 git -C "$sandbox" add python/target.py docs/research/snapshot.md
 expect 0 'a dated snapshot past EOF still passes'
+
+# The docs/agents family is the exception to that existence-only rule: those are
+# the live reference files an agent reads, and a split or merge is what moves
+# their numbering, so a dated citation past their EOF is a mechanical red.
+reset_index
+mkdir -p "$sandbox/docs/agents"
+printf '# Agents note\n\none\n\nthree\n' > "$sandbox/docs/agents/verification-x.md"
+printf 'See docs/agents/verification-x.md:9 for the field.\n' > "$sandbox/docs/research/partial.md"
+git -C "$sandbox" add docs/agents/verification-x.md docs/research/partial.md
+expect_named 1 'a dated citation past a docs/agents EOF goes red' 'docs/agents/verification-x.md:9'
+
+reset_index
+mkdir -p "$sandbox/docs/agents"
+printf '# Agents note\n\none\n\nthree\n' > "$sandbox/docs/agents/verification-x.md"
+printf 'See docs/agents/verification-x.md:3 for the field.\n' > "$sandbox/docs/research/partial.md"
+git -C "$sandbox" add docs/agents/verification-x.md docs/research/partial.md
+expect 0 'a dated citation inside a docs/agents file passes'
 
 reset_index
 printf 'See python/gone.py:1\n' > "$sandbox/docs/research/gone.md"
@@ -200,6 +219,46 @@ reset_index
 printf 'x = 1\n' > "$sandbox/tests/test_plain.py"
 git -C "$sandbox" add tests/test_plain.py
 expect 125 'a citation-free tree is not applicable'
+
+# The git-excluded tracker joins the scan, so a ticket's citation is judged even
+# though `git ls-files` cannot name its file: the pair (spec, ticket) is the unit a
+# triage pass writes, and a number past EOF there is the same defect as in a docstring.
+reset_index
+target3
+mkdir -p "$sandbox/.scratch/feat/issues"
+printf 'See python/target.py:1-3 for the field.\n' \
+    > "$sandbox/.scratch/feat/issues/01-a.md"
+git -C "$sandbox" add python/target.py
+expect 0 'an in-range citation in a ticket passes'
+
+reset_index
+target3
+printf 'See python/target.py:9 for the field.\n' \
+    > "$sandbox/.scratch/feat/issues/01-a.md"
+git -C "$sandbox" add python/target.py
+expect_named 1 'a ticket citation past EOF goes red' '01-a.md'
+
+# Two tolerances the tracker ranks carry that the tracked ranks do not: a bare
+# fixture name from a prose listing has no tracked target by design, and a name
+# several files share leaves the range unattributable, so only existence counts.
+# Each case rewrites 01-a.md in range, so the pair stays a clean baseline.
+reset_index
+target3
+printf 'See python/target.py:1-3 for the field.\n' > "$sandbox/.scratch/feat/issues/01-a.md"
+printf 'Seeded fixture: fixture.py:1\n' > "$sandbox/.scratch/feat/issues/02-b.md"
+git -C "$sandbox" add python/target.py
+expect 0 'a ticket tolerates a name with no tracked target'
+
+reset_index
+target3
+printf 'See python/target.py:1-3 for the field.\n' > "$sandbox/.scratch/feat/issues/01-a.md"
+printf 'a\nb\n' > "$sandbox/python/other/target.py" 2>/dev/null || \
+    (mkdir -p "$sandbox/python/other" && printf 'a\nb\n' > "$sandbox/python/other/target.py")
+printf 'See target.py:2 for the field.\n' > "$sandbox/.scratch/feat/issues/03-c.md"
+git -C "$sandbox" add python/target.py python/other/target.py
+expect 0 'a ticket judges a shared name on existence alone'
+
+rm -rf "$sandbox/.scratch"
 
 # Outside a git checkout the gate is not applicable, not a failure. GIT_DIR is
 # pinned so the case does not depend on where the runner puts TMP: with a

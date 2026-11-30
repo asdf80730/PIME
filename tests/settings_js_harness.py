@@ -12,6 +12,20 @@ This module holds that common prelude and the one subprocess runner; each
 test file keeps its own assertion list on top.
 
 Not a ``test_*.py`` module, so ``unittest discover`` ignores it.
+
+Coverage, so a caller knows what one prelude run proves:
+
+* ``$.get`` is stubbed as a no-op, so the load-time ``loadConfig()`` never reaches
+  its callback; a pin that needs the loaded data calls the function under test with
+  the object the server would have sent, as the color and extend-table pins do.
+* The prelude drives one script: ``python/cinbase/config/js/config.js``. It seeds
+  ``pythonDefaults`` from the cinbase ``CONFIG_RECORDS`` and its ``$(sel)`` stub
+  returns early on a function argument, so a ``$(function () { ... })`` body other
+  than cinbase's does not run.
+* ``test_config_tool_js.py`` parses that script, ``js/user_phrase.js`` of chewing and
+  every ``python/input_methods/*/config/config.js`` with ``node --check``. The chewing
+  settings page script, ``python/input_methods/chewing/js/config.js``, is in neither
+  list: a new fetch there needs the harness extended or its own driver.
 """
 
 import json

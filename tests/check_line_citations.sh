@@ -12,9 +12,15 @@
 #     and the range sits inside it. An in-range number that lands one line off is
 #     still the reviewer's to check — see the rule "A quoted line must be the line
 #     the implementer wrote" in docs/agents/code-review.md.
-#   - dated snapshots (docs/research/*.md, the census notes that carry their own
-#     date) quote the numbering of their own reading, which a later refactor
-#     legitimately moves; there only the target's existence is pinned.
+#   - dated snapshots (docs/research/*.md, and every .scratch file that is not a
+#     spec, map or ticket — a retro, a saved PR draft) quote the numbering of their
+#     own reading, which a later refactor legitimately moves, so their target is
+#     pinned by existence. One half stays mechanical there: a citation whose number
+#     cannot fit the target is a red for the `docs/agents/` family, the live
+#     reference set that a split or merge moves.
+#   - the git-excluded local tracker ($DATA/.scratch) splits the same way: each
+#     spec, map and ticket joins the live rank, so its citation is judged in full;
+#     every other note under it is dated.
 #
 # A name is read from the repo root first, then by unique suffix among every
 # tracked file (`serviceManager.py:87`, `AsyncConnector.cpp:268` and
@@ -52,6 +58,16 @@ while IFS= read -r name; do
     [ -f "$name" ] && printf '%s\n' "$name" >> "$scan_list"
 done < <(git ls-files -- python tests docs GLOSSARY.md HACKING.txt)
 
+# The local tracker is git-excluded, so `git ls-files` cannot see it, yet its
+# tickets carry the same citations (docs/agents/issue-tracker.md). Judge them at
+# the live rank: $DATA is the checkout holding .scratch/ (gate_lib), so a linked
+# worktree reads the same ticket set the layout check does. An unmatched glob is a
+# literal name that the -f test drops.
+for name in "$DATA"/.scratch/*.md "$DATA"/.scratch/*/*.md \
+        "$DATA"/.scratch/*/issues/*.md; do
+    [ -f "$name" ] && printf '%s\n' "$name" >> "$scan_list"
+done
+
 mapfile -t files < "$scan_list"
 [ "${#files[@]}" -gt 0 ] || {
     printf 'SKIP  line citations (no tracked file to scan)\n'
@@ -64,7 +80,21 @@ function is_silent(p) {
             p ~ /^python\/opencc\// || p ~ /^python\/libchewing\//)
 }
 function is_dated(f) {
-    return index(f, "docs/research/") == 1
+    return index(f, "docs/research/") == 1 ||
+           (is_local(f) && !is_notes(f))
+}
+# Every file of the git-excluded tracker, by its tail: $DATA is an absolute path,
+# so an anchored index() test cannot serve here. The bracket-free form keeps the
+# slash escaped inside each literal, which this awk needs.
+function is_local(f) {
+    return f ~ /\.scratch\//
+}
+# The two ranks of the tracker: a spec, map or ticket states the current contract,
+# so its citation is judged at the live rank; every other note under .scratch/ (a
+# dated retro, a saved PR draft) quotes the numbering of its own reading.
+function is_notes(f) {
+    return (f ~ /\.scratch\/.*\/(spec|map)\.md$/ ||
+            f ~ /\.scratch\/.*\/issues\/.*\.md$/)
 }
 # Line count of p, or -1 when p yields no line (missing or empty). An unwrapped
 # final line still counts, so quoting the last line is not a false red. Each read
@@ -123,16 +153,33 @@ function check(name, lo, hi, tail,    p, n, tok) {
     if (is_silent(name)) return 0
     p = resolve(name)
     # resolve fills AMB, so the count is only meaningful after that call.
-    if (AMB[name] + 0 > 1) {
+    if (is_local(FILENAME)) {
+        # The tracker ranks: a name the tracked tree cannot answer (a submodule
+        # file, a seeded fixture inside a prose listing) stays a prose mention, and
+        # a name several files share is judged on existence alone, the way a dated
+        # snapshot is. Only the range half carries a verdict here.
+        if (p == "" || AMB[name] + 0 > 1) return 0
+    } else if (AMB[name] + 0 > 1) {
         printf("ambiguous citation: %s -> %s (%d tracked files share that name)\n", FILENAME, name, AMB[name])
         return 1
-    }
-    if (p == "") {
+    } else if (p == "") {
         printf("broken citation: %s -> %s:%s (no such file)\n", FILENAME, name, lo)
         return 1
     }
-    # A dated snapshot pins its target only; see the header.
-    if (is_dated(FILENAME)) return 0
+    # A dated snapshot pins its target plus, for the `docs/agents/` family only,
+    # the past-EOF half: those are the live reference files an agent reads, and the
+    # ones a split or merge moves. Every other dated target keeps the existence-only
+    # contract of the header, since a snapshot quotes the numbering of its own
+    # reading and a later refactor legitimately shifts it.
+    if (is_dated(FILENAME)) {
+        if (p !~ /^docs\/agents\//) return 0
+        n = lines_of(p)
+        if (lo + 0 < 1 || lo + 0 > n || hi + 0 > n) {
+            printf("broken citation: %s -> %s:%s-%s (%s has %d line(s))\n", FILENAME, name, lo, hi, p, n)
+            return 1
+        }
+        return 0
+    }
     n = lines_of(p)
     if (lo + 0 < 1 || lo + 0 > n || hi + 0 > n) {
         printf("broken citation: %s -> %s:%s-%s (%s has %d line(s))\n", FILENAME, name, lo, hi, p, n)
