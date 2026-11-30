@@ -478,11 +478,10 @@ impl BackendManager {
 pub fn pime_logging_value() -> String {
     use windows::core::w;
     use windows::Win32::System::Registry::{
-        RegGetValueW, HKEY, KEY_WOW64_64KEY, REG_ROUTINE_FLAGS, RRF_RT_REG_SZ,
+        RegGetValueW, HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY, REG_ROUTINE_FLAGS, RRF_RT_REG_SZ,
     };
 
-    // HKLM == 0x80000002; the crate carries no named constant for it.
-    let hklm = HKEY(0x80000002isize);
+    let hklm = HKEY_LOCAL_MACHINE;
     // RRF_RT_REG_SZ == 2, KEY_WOW64_64KEY == 0x100: one REG_SZ read, 64-bit view.
     let flags = RRF_RT_REG_SZ.0 | KEY_WOW64_64KEY.0;
     let mut buffer = [0u16; 8];
