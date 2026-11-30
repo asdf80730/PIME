@@ -36,7 +36,7 @@ try:
 except ModuleNotFoundError:
     from userphrase_migrate import migrate_userphrase_db
 from ctypes import c_uint, byref, create_string_buffer
-from pimepaths import appdata, localappdata
+from pimepaths import appdata, localappdata, tempdir
 
 config_dir = os.path.join(appdata(), "PIME", "chewing")
 localdata_dir = os.path.join(localappdata(), "PIME", "chewing")
@@ -44,6 +44,10 @@ localdata_dir = os.path.join(localappdata(), "PIME", "chewing")
 COOKIE_ID = "chewing_config_token"
 
 SERVER_TIMEOUT = 120
+
+# the paste-back block is one screen, so each file section keeps only this
+# many of its newest lines (see LogsHandler)
+LOG_TAIL_LINES = 20
 
 # syspath 參數可包含多個路徑，用 ; 分隔
 # 此處把 user 設定檔目錄插入到 system-wide 資料檔路徑前
@@ -292,6 +296,75 @@ class UserPhraseFileHandler(BaseHandler):
         except:
             self.write("詞庫格式錯誤，可能檔案損毀或選到錯誤的檔案，請按上一頁返回")
 
+def _log_tail(path):
+    """The newest LOG_TAIL_LINES lines of one log file, [] when it is absent."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    return lines[-LOG_TAIL_LINES:]
+
+
+def _debug_log_dict(path):
+    """The module's debug.json as a dict, {} when it was never written.
+
+    python/cinbase/debug.py is the only writer of that file, so for this
+    backend the section is normally the empty dict: no second writer is added.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _is_engine_log(name):
+    """One file of the rime glog set, by the engine's own naming shape.
+
+    librime writes ``Rime.<appname>.log.<LEVEL>.<date>-<time>.<pid>``, and the
+    C++ text service passes an ``appname`` of ``PIME.<machine>.<user>``, so both
+    ``Rime.PIME.log.INFO.…`` and ``Rime.PIME.TABLET-….asdf8.log.WARNING.…`` are
+    real names in the same folder. Matching on the shape rather than on one
+    literal keeps the count true on a host with the longer app name.
+    """
+    return name.startswith("Rime.") and ".log." in name
+
+
+def _engine_log_count():
+    """How many rime glog files the newest-N prune is bounding in the temp dir."""
+    try:
+        names = os.listdir(tempdir())
+    except OSError:
+        return 0
+    return sum(1 for name in names if _is_engine_log(name))
+
+
+class LogsHandler(BaseHandler):
+    """The paste-back log text for the settings page, one bounded tail per file.
+
+    Every section is present even when its file is missing — a named empty,
+    never an omitted key and never an error — so the page renders one block
+    with no branching. The rime engine is a count, not contents: its newest-N
+    prune already bounds those files and they are not ours to reformat.
+    """
+
+    @tornado.web.authenticated
+    def get(self):
+        logs_dir = os.path.join(localappdata(), "PIME", "Logs")
+        self.write({
+            "backendLog": _log_tail(os.path.join(logs_dir, "python_backend.log")),
+            "launcherLog": _log_tail(os.path.join(logs_dir, "launcher.log")),
+            "debug": _debug_log_dict(os.path.join(chewingConfig.getConfigDir(), "debug.json")),
+            "engineLogs": _engine_log_count(),
+        })
+
+    # the same authenticated shape as /config: an anonymous non-GET is a 403
+    @tornado.web.authenticated
+    def post(self):
+        self.get()
+
+
 class LoginHandler(BaseHandler):
 
     def post(self, page_name):
@@ -323,6 +396,7 @@ class ConfigApp(tornado.web.Application):
             (r"/user_phrases", UserPhraseHandler),  # user phrase editor
             (r"/bopomofo", BopomofoDeriveHandler),  # bopomofo of one phrase
             (r"/user_phrase_file", UserPhraseFileHandler),  # export user phrase
+            (r"/logs", LogsHandler),  # the paste-back log preview
             (r"/keep_alive", KeepAliveHandler),  # keep the api server alive
             (r"/login/(.*)", LoginHandler),  # authentication
         ]
