@@ -199,7 +199,10 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         mkdir -p "$work_pyc/python/cinbase/__pycache__"
         printf 'x' > "$work_pyc/python/cinbase/__pycache__/stale.cpython-315.pyc"
         git -C "$work_pyc" add -f python/cinbase/__pycache__/stale.cpython-315.pyc >/dev/null 2>&1
-        git -C "$work_pyc" commit -qm 'selftest: bytecode cache in diff' >/dev/null 2>&1
+        # -n: the installed hooks are not part of what these fixtures pin, and a
+        # commit-msg reject leaves the branch on the base, which turns the two
+        # FAIL assertions into vacuous PASSes.
+        git -C "$work_pyc" commit -qnm 'selftest: bytecode cache in diff' >/dev/null 2>&1
         expect 1 'branch carrying bytecode fails the gate' "$work_pyc" "$branch_pyc"
     else
         printf 'SKIP  bytecode FAIL (worktree at %s unavailable)\n' "$base_ref"
@@ -217,12 +220,12 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         printf 'a\n' >"$work_sym/selftest-sym-a.txt"
         printf 'b\n' >"$work_sym/selftest-sym-b.txt"
         git -C "$work_sym" add selftest-sym-a.txt selftest-sym-b.txt >/dev/null 2>&1
-        git -C "$work_sym" commit -qm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        git -C "$work_sym" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
         expect 0 'picked commit matching its twin passes' "$work_sym" "$branch_sym"
 
         printf 'b2\n' >"$work_sym/selftest-sym-b.txt"
         git -C "$work_sym" add selftest-sym-b.txt >/dev/null 2>&1
-        git -C "$work_sym" commit -qm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        git -C "$work_sym" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
         expect 1 'picked commit that dropped a path fails' "$work_sym" "$branch_sym"
     else
         printf 'SKIP  pick symmetry (worktree at %s unavailable)\n' "$base_ref"
@@ -241,18 +244,18 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
     if [ -d "$work_state" ] && [ -d "$work_pr" ]; then
         printf 'i\n' >"$work_state/selftest-sym-int.txt"
         git -C "$work_state" add selftest-sym-int.txt >/dev/null 2>&1
-        git -C "$work_state" commit -qm 'selftest: integration-only state' >/dev/null 2>&1
+        git -C "$work_state" commit -qnm 'selftest: integration-only state' >/dev/null 2>&1
         printf 'a3\n' >"$work_state/selftest-sym-a.txt"
         printf 'b3\n' >"$work_state/selftest-sym-b.txt"
         printf 'i3\n' >"$work_state/selftest-sym-int.txt"
         git -C "$work_state" add selftest-sym-a.txt selftest-sym-b.txt \
             selftest-sym-int.txt >/dev/null 2>&1
-        git -C "$work_state" commit -qm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        git -C "$work_state" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
 
         printf 'a3\n' >"$work_pr/selftest-sym-a.txt"
         printf 'b3\n' >"$work_pr/selftest-sym-b.txt"
         git -C "$work_pr" add selftest-sym-a.txt selftest-sym-b.txt >/dev/null 2>&1
-        git -C "$work_pr" commit -qm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        git -C "$work_pr" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
         expect 0 'twin written on a later state does not bite' "$work_pr" "$branch_pr"
     else
         printf 'SKIP  later-state twin (worktree at %s unavailable)\n' "$base_ref"
@@ -275,11 +278,11 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         printf '// test\n' >"$work_go/node/x.test.js"
         git -C "$work_go" add selftest-sym2-a.txt go-backend/server_test.go \
             node/x.test.js >/dev/null 2>&1
-        git -C "$work_go" commit -qm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
+        git -C "$work_go" commit -qnm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
 
         printf 'a\n' >"$work_go2/selftest-sym2-a.txt"
         git -C "$work_go2" add selftest-sym2-a.txt >/dev/null 2>&1
-        git -C "$work_go2" commit -qm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
+        git -C "$work_go2" commit -qnm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
         expect 0 'runner-local test files stay out of the comparison' "$work_go2" "$branch_go2"
     else
         printf 'SKIP  runner-local suites (worktree at %s unavailable)\n' "$base_ref"
