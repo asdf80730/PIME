@@ -78,8 +78,11 @@ A brief or spec writes "the existing suites already drive the page's own fetch",
 the file that defines the stub, so settle it there — quote the stub itself plus the list
 of scripts the pin loads, and say which script has no driver. `tests/settings_js_harness.py`
 keeps that list in its own docstring, so a claim disagreeing with it is the finding: the
-stub is `$.get = function (url, cb, type) { };`, a no-op, and the prelude drives
-`python/cinbase/config/js/config.js` alone.
+stub `$.get` is a recording no-op — it pushes its `url` onto `requestedUrls` and calls the
+callback only for a URL whose body `responses` supplies (`$.ajax` records its `url` option
+the same way) — and the prelude drives one script per call: `python/cinbase/config/js/config.js`
+by default, `python/input_methods/chewing/js/config.js` through `run_ready=True`, whose whole
+body sits inside one ready handler.
 
 ## A Validation line is settled by a re-run on the head SHA
 

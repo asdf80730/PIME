@@ -71,7 +71,8 @@ id is what prose cites:
 `docs/adr/0001-windows-support-floor.md` (`INV-01`),
 `docs/adr/0002-stroke-table-from-cns11643-with-prefix-expansion.md` (`INV-08`),
 `docs/adr/0003-table-load-policy-lives-with-the-service.md` (`INV-09`),
-`docs/adr/0004-per-backend-profile-guids.md` (`INV-07`).
+`docs/adr/0004-per-backend-profile-guids.md` (`INV-07`),
+`docs/adr/0005-install-time-log-decision.md` (`INV-11`).
 
 ### Input method tables
 

@@ -38,7 +38,7 @@ def _debug_log_dict(path):
     ``python/cinbase/debug.py`` is the only writer of that file, so the
     chewing page normally reads this section as the empty dict: no second
     writer is added.  One timestamped key is added per table load
-    (``python/cinbase/__init__.py:3560,3611,3644``), so the dict grows with
+    (``python/cinbase/__init__.py:3561,3612,3645``), so the dict grows with
     every reload; the block must stay one screen, so the same
     ``LOG_TAIL_LINES`` caps it: the timestamp form sorts chronologically, and
     the newest tail is kept while the oldest keys drop first.

@@ -20,7 +20,7 @@
   Without that, a test at the wrong seam opens real tabs: `python/cinbase/__init__.py`
   `os.startfile`s a GitHub URL for the 語言列選單 items (:2352-2364) and
   `ShellExecuteW`s `python/cinbase/configtool.py` for 「功能設定」 (:2527), which then
-  `os.startfile`s the settings page (`python/cinbase/configtool.py:249`) — and
+  `os.startfile`s the settings page (`python/cinbase/configtool.py:300`) — and
   because the pre-commit hook runs the suite, that happened on every commit. Any
   test that drives a menu or a command asserts `LAUNCHES == []`; to check
   settings-page semantics, read the script and the route table rather than
