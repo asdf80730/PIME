@@ -103,18 +103,18 @@ expected `E1112`/`E1113` glog lines (`INV-04`).
 
 ### Verification
 
-`tests/run_local_tests.sh` runs every Linux-verifiable layer (host and bundled
-Python, Node, Go tests plus Windows cross-build, C++ helpers, Rust tests/fmt/clippy
-under Wine) and skips missing toolchains. C++/TSF and installer changes still need
-Windows CI. On a Windows checkout the same layers run natively through
-`bash tests/verify_windows.sh` (direct exec dies rc 193; toolchain under `.tools/`, installed by
-`tests/install_windows_toolchain.sh`, excluded locally). See
-`docs/agents/verification.md`, `docs/agents/windows-toolchain.md`, the Wine
-path in `docs/agents/wine.md`, and the issue-triage labels in
-`docs/agents/triage-labels.md`.
-Narrow a Python run to one test file with the command in
-`docs/agents/verification.md`; the bundled interpreter is an embedded
-distribution, so plain `-m unittest tests.test_x` fails there.
+`tests/run_local_tests.sh` runs every Linux-verifiable layer and skips the
+toolchains the machine lacks; on a Windows checkout `bash tests/verify_windows.sh`
+runs the same layers natively (direct exec dies rc 193; toolchain under `.tools/`,
+installed by `tests/install_windows_toolchain.sh`). C++/TSF and installer changes
+still need Windows CI. `docs/agents/verification.md` is the index — the two entry
+points, the `STEP_TIMEOUT`/`HANG` contract, one row per layer with its trigger, and
+the ordering rule. The layer files sit beside it:
+`docs/agents/verification-python.md`, `docs/agents/verification-backends.md`,
+`docs/agents/verification-cpp.md`, `docs/agents/verification-docs-yaml.md`,
+`docs/agents/verification-windows.md`, `docs/agents/verification-ci.md`; also
+`docs/agents/windows-toolchain.md` for the pinned versions, `docs/agents/wine.md`
+for the Wine path, `docs/agents/triage-labels.md` for the role strings.
 
 ### Upstream PRs
 

@@ -42,6 +42,15 @@ so the dispatcher loads that folder's own wrapper,
 rime-only setting is therefore a `CONFIG_RECORDS` row plus those two JSON files,
 with no page control to update.
 
+## How a route answers
+
+Both tools share one `BaseHandler`, so a route added beside `/config` inherits the
+loopback `Host` and `Origin` checks and the `SERVER_TIMEOUT` idle reset, on the per-run
+token cookie of its own tool. `@tornado.web.authenticated` on a missing cookie answers a
+`GET` or `HEAD` with `302` to `login_url` (both apps set it to `/version`, with `?next=`
+appended) and only a non-`GET` method with `403`. A pin for such a route therefore asserts
+`302` plus its `Location` on the `GET` arm and `403` on the `POST` arm.
+
 ## Adding a key is one row
 
 `INV-02` — the invariant list row in `docs/agents/invariants.md` is the sentence;

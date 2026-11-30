@@ -168,7 +168,7 @@ and hand the compare URL plus body to the human.
   layers you touched, which is what makes that re-check cheap.
 - Verify on `master`: `tests/run_local_tests.sh` runs the Python, Node, C++ helper, Go and
   Rust layers plus the GitHub YAML parse, skipping toolchains this machine lacks. Use the
-  narrow command in `docs/agents/verification.md` when that loop is too slow.
+  narrow command in `docs/agents/verification-python.md` when that loop is too slow.
 - Commit messages follow the standing rules in `code-review.md`, including the AI declaration.
 - Deliver: push the branch to `fork`, write the PR body to
   `.scratch/pr-<number>-body.md`, then **print** the compare URL below for the

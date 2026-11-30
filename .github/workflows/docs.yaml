@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v6
       # The agent-docs check resolves paths that live in a submodule, so those
       # must be present: brise for the rime share, McBopomofoWeb for the page
-      # scripts `docs/agents/verification.md` cites. The others stay uninitialized.
+      # scripts `docs/agents/verification-backends.md` cites. The others stay uninitialized.
       - name: Initialize the submodules the docs cite
         run: |
           git submodule update --init python/input_methods/rime/brise

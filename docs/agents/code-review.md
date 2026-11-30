@@ -33,7 +33,7 @@ An upstream PR carries the smallest diff, so a hunk that is only `rustfmt`
 reflow of code the change never functionally touches is **churn** — the
 author ran the formatter crate-wide, not the tooling: the vendored rustfmt
 disagrees with the runner's, and upstream files ride their own formatting
-(`docs/agents/verification.md`, PR-worktree note). Flag every such file; the
+(`docs/agents/verification-backends.md`, PR-worktree note). Flag every such file; the
 fix is restoring it and re-running the formatter over the touched files
 only. A diff where unrelated lines ride along breaks the reviewer's one
 job: every line earning its review.
@@ -70,6 +70,16 @@ comment itself: the object dir it resolves in (the superproject, or the named su
 whose pin it is), and the command that answered. A content digest (`sha1sum` output) is a
 different family and says so; a bare digit string says which index it belongs to.
 `tests/check_closeout_identifiers.sh` judges the first family and counts the rest.
+
+## A quoted seam claim names its defining file
+
+A brief or spec writes "the existing suites already drive the page's own fetch", or
+"the per-tool JavaScript pins cover both tools". Each such sentence is one `read` from
+the file that defines the stub, so settle it there — quote the stub itself plus the list
+of scripts the pin loads, and say which script has no driver. `tests/settings_js_harness.py`
+keeps that list in its own docstring, so a claim disagreeing with it is the finding: the
+stub is `$.get = function (url, cb, type) { };`, a no-op, and the prelude drives
+`python/cinbase/config/js/config.js` alone.
 
 ## A Validation line is settled by a re-run on the head SHA
 

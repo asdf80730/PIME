@@ -188,7 +188,7 @@ AppVeyor passing and no review yet. This is a review item, not a patch; the anal
   the next report into a ticket instead of a retest round-trip.
 - Patch size: one new YAML file under `.github/ISSUE_TEMPLATE/` (~40 lines), no product code.
 - Verification here: `bun -e 'Bun.YAML.parse(await Bun.file(".github/ISSUE_TEMPLATE/bug_report.yml").text())'`
-  (`docs/agents/verification.md:96-97` uses the same trick for workflows); rendering itself can
+  (`docs/agents/verification-docs-yaml.md:28-33` uses the same trick for workflows); rendering itself can
   only be seen after pushing to a branch.
 - Duplication risk: low. No open PR references #502
   (`search/issues?q=repo:EasyIME/PIME+is:pr+%23502` → 0), and the only open PR touching `.github/`
@@ -412,7 +412,7 @@ a `threading.Event` or keep loading async" and list six open design points. #934
   `python/cinbase/__init__.py:3412-3413`), two `test_docs_pages` runs (3 tests, pass each time),
   and greps for `VCREDIST`, `GetDpiForWindow`, `uncaughtException`, `win32api`.
 - Windows-only claims are read-only: `PIMETextService/` cannot be compiled here
-  (`docs/agents/verification.md:98-102`), so #942/#960 conclusions rest on the diff and on which
+  (`docs/agents/verification-cpp.md:22-25`), so #942/#960 conclusions rest on the diff and on which
   CI job is required, not on a run.
 - Not verified: whether #962 changes behaviour on a mixed-DPI desktop; whether #973's reporter
   confirms the DACL fix; whether the maintainer wants #832/#942/#973/#203/#104 closed rather than

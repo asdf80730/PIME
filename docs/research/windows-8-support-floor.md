@@ -49,8 +49,8 @@ non-draft, `mergeStateStatus` `CLEAN`, head
 
 | Component | Current repo state | Primary-source minimum OS | Windows 8.0 | Windows 8.1 |
 |---|---|---|---|---|
-| Python backend | **3.15.1** embeddable (`python315.dll`; bumped in `eda0bc8`; `docs/agents/verification.md:45`) | Python 3.15: **Windows 10+**; Python 3.12: **Windows 8.1+** ([3.15 docs](https://docs.python.org/3.15/using/windows.html), [3.12 docs](https://docs.python.org/3.12/using/windows.html)) | No | No on 3.15; 3.12 only |
-| Node backend | **22.23.4** 32-bit (`node/node.exe`; `docs/agents/verification.md:81`; `eda0bc8`) | Tier 1: **Windows 10/Server 2016**; Windows 8.1/Server 2012 listed as **Experimental** ([v22.23.4 BUILDING.md](https://github.com/nodejs/node/blob/v22.23.4/BUILDING.md)) | No | Experimental only |
+| Python backend | **3.15.1** embeddable (`python315.dll`; bumped in `eda0bc8`; `docs/adr/0001-windows-support-floor.md:21`) | Python 3.15: **Windows 10+**; Python 3.12: **Windows 8.1+** ([3.15 docs](https://docs.python.org/3.15/using/windows.html), [3.12 docs](https://docs.python.org/3.12/using/windows.html)) | No | No on 3.15; 3.12 only |
+| Node backend | **22.23.4** 32-bit (`node/node.exe`; `docs/agents/verification-backends.md:9`; `eda0bc8`) | Tier 1: **Windows 10/Server 2016**; Windows 8.1/Server 2012 listed as **Experimental** ([v22.23.4 BUILDING.md](https://github.com/nodejs/node/blob/v22.23.4/BUILDING.md)) | No | Experimental only |
 | Go backend | `go 1.21` (`go-backend/go.mod:3`) | Go 1.21: **Windows 10/Server 2016+**; Go 1.20 is the last release that runs on Windows 7/8/Server 2008/2012 ([Go 1.21 notes](https://go.dev/doc/go1.21), [Go 1.20 notes](https://go.dev/doc/go1.20)) | Go 1.20 only | Go 1.20 only |
 | Rust launcher | CI uses floating `stable` and target `i686-pc-windows-msvc` (`.github/workflows/build-and-sign.yaml:39-43`; `appveyor.yml:13-14`) | Rust 1.77: **Windows 7+**; Rust 1.78: **Windows 10+** ([1.77 platform support](https://doc.rust-lang.org/1.77.0/rustc/platform-support.html), [1.78 platform support](https://doc.rust-lang.org/1.78.0/rustc/platform-support.html)) | 1.77 only | 1.77 only |
 | C++ TSF / libIME2 | C++17, `/MT`, `_WIN32_WINNT=0x0600` (`CMakeLists.txt:6-7,26`; `PIMETextService/CMakeLists.txt:7`) | TSF is “Windows XP or later” ([Microsoft TSF docs](https://learn.microsoft.com/en-us/windows/win32/tsf/text-services-framework)); PIME’s own compile target is Vista (`0x0600`) | Compile target yes; not tested on 8.0 | Compile target yes; not tested on 8.1 |
@@ -404,9 +404,9 @@ change.
 `HACKING.txt:90` still says the embedded runtime is “python 3.12 32-bit
 (`python312.dll`).” The checkout actually carries Python 3.15.1
 (`python/python3/python315.dll`; bump commit `eda0bc8`; also
-`docs/agents/verification.md:45`). This note does not fix it, because the task
+`docs/adr/0001-windows-support-floor.md:21`). This note does not fix it, because the task
 scope is this research file only, but it should be corrected separately. The
-same section’s Node description does not pin a version; `docs/agents/verification.md:81`
+same section’s Node description does not pin a version; `docs/agents/verification-backends.md:9`
 records 22.23.4.
 
 ## 8. Remaining uncertainty
@@ -498,7 +498,7 @@ Repository evidence:
   embedded payload.
 - `python/libchewing/chewing.dll`, `python/input_methods/rime/rime.dll`,
   `python/opencc/opencc.dll` — import tables checked with `objdump -p`.
-- `docs/agents/verification.md:45,81` — bundled Python 3.15.1 and Node 22.23.4.
+- `docs/adr/0001-windows-support-floor.md:21` and `docs/agents/verification-backends.md:9` — bundled Python 3.15.1 and Node 22.23.4.
 - `HACKING.txt:90` — stale Python 3.12 claim.
 
 Commands actually run:

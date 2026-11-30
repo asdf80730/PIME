@@ -207,10 +207,11 @@ the `inetc` line is still correct for hygiene; deleting the folder without the
 line would leave a dead path.
 
 **Recommendation:** delete `installer/inetc/**` and `installer/installer.nsi:37-39`;
-update the local note `docs/agents/verification.md:100-102`, which currently
-says the Linux makensis step fails because both `inetc` and `StdUtils` are
-missing. After the deletion only `StdUtils` is missing, and the note should say
-so.
+the local note is `docs/agents/verification-cpp.md:28-36`, which now reads that Debian's
+`makensis` 3.08 preprocesses and assembles `installer/installer.nsi` in full, vendored
+plugins included, with only the absent `File` outputs failing. The old
+"`inetc` and `StdUtils`" wording is no longer in any `docs/agents/` file, so the drop
+below is already settled.
 
 ## 3. CRT dependency truth
 
@@ -566,7 +567,7 @@ do not convert line endings.
 
 - Delete `installer/installer.nsi:37-39` (comment + `!addplugindir`).
 - `git rm -r installer/inetc` (39 files).
-- Update `docs/agents/verification.md:100-102` to drop "inetc and".
+- Settled: the note `docs/agents/verification-cpp.md:28-36` already dropped "inetc and".
 
 No build-script or workflow changes are needed. Keeping the plugin has no
 justification found: no other `inetc::` call, no packaging reference, no
