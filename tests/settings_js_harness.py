@@ -15,17 +15,25 @@ Not a ``test_*.py`` module, so ``unittest discover`` ignores it.
 
 Coverage, so a caller knows what one prelude run proves:
 
-* ``$.get`` is stubbed as a no-op, so the load-time ``loadConfig()`` never reaches
-  its callback; a pin that needs the loaded data calls the function under test with
-  the object the server would have sent, as the color and extend-table pins do.
-* The prelude drives one script: ``python/cinbase/config/js/config.js``. It seeds
-  ``pythonDefaults`` from the cinbase ``CONFIG_RECORDS`` and its ``$(sel)`` stub
-  returns early on a function argument, so a ``$(function () { ... })`` body other
-  than cinbase's does not run.
+* ``$.get`` is a recording no-op: it pushes its ``url`` argument onto
+  ``requestedUrls`` and only calls the callback when ``responses`` supplies a
+  body for that URL, so the load-time fetches of a page script are observable
+  and a pin still decides which callbacks run. ``$.ajax`` records its ``url``
+  option the same way; ``setInterval`` is a no-op, so the keep-alive timer
+  cannot hold the node process open.
+* The prelude drives one script per call. By default that is a script whose
+  data arrives through ``loadConfig()`` at load (``python/cinbase/config/js/config.js``);
+  it seeds ``pythonDefaults`` from the cinbase ``CONFIG_RECORDS`` and its
+  ``$(sel)`` stub returns early on a function argument, so a
+  ``$(function () { ... })`` body does not run. Pass ``run_ready=True`` to
+  invoke those collected ready callbacks as well — that is the driver for
+  ``python/input_methods/chewing/js/config.js``, whose whole body sits inside
+  one ready handler.
+* What a script writes is read back from ``texts`` (the ``$(sel).text(v)``
+  values, keyed by selector) and ``byId`` (the ``document.getElementById``
+  records, keyed by id), so a rendered block is an observation, not a guess.
 * ``test_config_tool_js.py`` parses that script, ``js/user_phrase.js`` of chewing and
-  every ``python/input_methods/*/config/config.js`` with ``node --check``. The chewing
-  settings page script, ``python/input_methods/chewing/js/config.js``, is in neither
-  list: a new fetch there needs the harness extended or its own driver.
+  every ``python/input_methods/*/config/config.js`` with ``node --check``.
 """
 
 import json
@@ -52,7 +60,7 @@ def _sel_keys():
     return selKeys
 
 
-def settings_prelude(script_path, inputs=None, selects=None):
+def settings_prelude(script_path, inputs=None, selects=None, responses=None, run_ready=False):
     """Return the shared node -e prelude lines for a settings script.
 
     The stubs cover exactly the statements ``config.js`` runs at load
@@ -63,34 +71,75 @@ def settings_prelude(script_path, inputs=None, selects=None):
     caller-supplied ``inputs``/``selects`` arrays through ``each`` the way
     the save loop expects. ``inputs``/``selects`` are JSON-serialisable
     values rendered straight into the script; omit them for the empty
-    default that a caller reassigns per scenario.
+    default that a caller reassigns per scenario. ``responses`` maps a
+    requested URL to the body the callback receives; a URL absent from it
+    leaves its callback untouched, as the plain no-op stub does.
+    ``run_ready`` invokes the ``$(function () { ... })`` bodies the ``$``
+    stub collected, which is how a script whose whole body sits in one ready
+    handler (the chewing settings page) gets driven.
     """
     js_path = script_path.replace("\\", "/")
-    return [
+    lines = [
         "var src = require('fs').readFileSync(%s, 'utf8');" % json.dumps(js_path),
         "var alerts = [];",
+        # what the page asked for, and what it wrote back, both observable
+        "var requestedUrls = [];",
+        "var texts = {};",
+        "var byId = {};",
+        "var readyCallbacks = [];",
         # Faithful to jquery-1.12.4's isNumeric.
         "function isNumeric(obj) { return !isNaN(parseFloat(obj)) && isFinite(obj); }",
+        "function elemFor(id) {",
+        "  if (!byId[id]) { byId[id] = { innerText: undefined, textContent: undefined }; }",
+        "  return byId[id]; }",
         # config.js touches the DOM at load; these stubs answer exactly
         # the statements that run (isIE, includeScriptFile, loadConfig).
         "var document = {",
         "  getElementsByTagName: function () { return [{ innerText: '' }]; },",
         "  createElement: function () { return { innerHTML: '',",
-        "    getElementsByTagName: function () { return []; } }; } };",
+        "    getElementsByTagName: function () { return []; } }; },",
+        "  getElementById: function (id) { return elemFor(id); },",
+        "  querySelectorAll: function () { return []; } };",
+        "var window = { setTimeout: function (f) { f(); } };",
         "Object.defineProperty(globalThis, 'navigator', { value:",
         "  { userAgent: 'node', appVersion: 'Trident/7.0' },",
         "  configurable: true, writable: true });",
         "function includeScriptFile() {}",
-        "$.get = function (url, cb, type) { };",
+        "var responses = %s;" % json.dumps(responses if responses is not None else {}),
+        # a recording no-op: the URL is always seen, the callback runs only
+        # for the URLs this caller answered
+        "$.get = function (url, cb, type) {",
+        "  requestedUrls.push(url);",
+        "  if (responses.hasOwnProperty(url)) { cb(responses[url]); } };",
+        "$.ajax = function (opts) {",
+        "  if (opts && opts.url) { requestedUrls.push(opts.url); } };",
         "$.jAlert = function (opts) { alerts.push(opts.content); };",
+        "$.each = function (obj, cb) {",
+        "  if (Array.isArray(obj)) { obj.forEach(function (v, i) { cb(i, v); }); }",
+        "  else { Object.keys(obj).forEach(function (k) { cb(k, obj[k]); }); } };",
+        # the keep-alive timer must not hold the node process open
+        "setInterval = function () { return 0; };",
         "var inputs = %s;" % json.dumps(inputs if inputs is not None else []),
         "var selects = %s;" % json.dumps(selects if selects is not None else []),
         "function $(sel) {",
-        "  if (typeof sel === 'function') { return; }",
-        "  return { each: function (cb) {",
-        "    (sel === 'input' ? inputs : selects).forEach(",
-        "      function (it, i) { cb(i, it); }); },",
-        "    blur: function () {}, prop: function () {}, val: function () { return ''; } };",
+        "  if (typeof sel === 'function') { readyCallbacks.push(sel); return; }",
+        "  return {",
+        "    each: function (cb) {",
+        "      (sel === 'input' ? inputs : selects).forEach(",
+        "        function (it, i) { cb(i, it); }); },",
+        "    blur: function () {}, prop: function () {}, val: function () { return ''; },",
+        "    on: function () {}, hide: function () {}, show: function () {},",
+        "    css: function () {}, attr: function () {}, data: function () {},",
+        "    addClass: function () {}, removeClass: function () {}, select: function () {},",
+        "    find: function () { return this; }, closest: function () { return this; },",
+        "    eq: function () { return this; }, append: function () {},",
+        "    load: function (url) { requestedUrls.push(url); },",
+        "    fadeIn: function () {}, fadeOut: function () {}, scrollTop: function () { return 0; },",
+        "    text: function (v) {",
+        "      if (v !== undefined) { texts[sel] = v; } return texts[sel]; },",
+        "    html: function (v) {",
+        "      if (v !== undefined) { texts[sel] = v; } return texts[sel]; }",
+        "  };",
         "}",
         "$.isNumeric = isNumeric;",
         "eval(src);",
@@ -100,6 +149,9 @@ def settings_prelude(script_path, inputs=None, selects=None):
             {record[0]: record[1] for record in _records()}),
         "selKeysData = %s;" % json.dumps(list(_sel_keys())),
     ]
+    if run_ready:
+        lines.append("readyCallbacks.forEach(function (f) { f(); });")
+    return lines
 
 
 def run_node_script(harness):
