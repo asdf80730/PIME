@@ -26,9 +26,15 @@ if [ "$#" -lt 1 ]; then
 fi
 
 root=$(git rev-parse --show-toplevel)
-common=$(cd "$(git rev-parse --git-common-dir)" && pwd)
-main=${common%/.git}
-tools=${PIME_TOOLS:-$main/.tools}
+# Git answers ".git" in the main checkout and an absolute path in a linked
+# worktree, in either separator form depending on the shell, so normalise
+# before peeling the suffix: the fallback is the toplevel, which carries
+# .tools/ in both cases.
+common=$(git rev-parse --git-common-dir | tr '\\' '/')
+common=${common%/.git}
+common=${common%.git}
+[ -n "$common" ] || common=$root
+tools=${PIME_TOOLS:-$common/.tools}
 if [ ! -d "$tools/go/bin" ]; then
 	printf 'no toolchain at %s — run tests/install_windows_toolchain.sh on the main checkout\n' "$tools" >&2
 	exit 2
@@ -48,7 +54,7 @@ bat="${TMPDIR:-/tmp}/pime-win-tool.$$.bat"
 trap 'rm -f "$bat"' EXIT
 {
 	printf '%s\r\n' '@echo off'
-	printf '%s\r\n' "set \"PATH=$win_tools\\mingw64\\bin;$win_tools\\go\\bin;$win_tools\\bun;$win_tools\\node;$win_tools\\cargo\\bin;$win_tools\\bin;%PATH%\""
+	printf '%s\r\n' "set \"PATH=$win_tools;$win_tools\\ruff;$win_tools\\mingw64\\bin;$win_tools\\go\\bin;$win_tools\\bun;$win_tools\\node;$win_tools\\cargo\\bin;$win_tools\\bin;%PATH%\""
 	printf '%s\r\n' "set \"GOROOT=$win_tools\\go\""
 	printf '%s\r\n' "set \"GOPATH=$win_tools\\gopath\""
 	printf '%s\r\n' "set \"CARGO_HOME=$win_tools\\cargo\""
