@@ -112,6 +112,13 @@ class _LogsRouteTests:
     module = None
     empty_debug = {}
 
+    def debug_json_path(self):
+        # where this tool's own config-dir accessor reads debug.json from:
+        # cinbase joins pimepaths.appdata(), the chewing loader's stub answers
+        # the literal "config-dir" beside the cwd
+        import pimepaths
+        return os.path.join(pimepaths.appdata(), "PIME", "checj", "debug.json")
+
     def setUp(self):
         self.tmp = os.path.join(os.getcwd(), "logs_route_tmp")
         # one clean directory per case, so a "no file at all" answer is not
@@ -184,23 +191,37 @@ class _LogsRouteTests:
         self.assertEqual("backend line %d" % (total - cap + 1), body["backendLog"][0])
         self.assertEqual("launcher line %d" % total, body["launcherLog"][-1])
 
-    def test_engine_logs_counts_only_the_rime_glog_files(self):
+    def test_debug_section_is_capped_at_the_named_tail(self):
+        """At most LOG_TAIL_LINES entries; the oldest timestamped keys drop first."""
+        cap = self.module.LOG_TAIL_LINES
+        debug_path = self.debug_json_path()
+        os.makedirs(os.path.dirname(debug_path), exist_ok=True)
+        self.addCleanup(_remove_tree, os.path.dirname(debug_path))
+        entries = {
+            "2026-12-01 00:%02d:%02d [C]" % (i // 60, i % 60): "brand: load %d" % i
+            for i in range(cap + 5)
+        }
+        with open(debug_path, "w", encoding="utf-8") as f:
+            json.dump(entries, f)
+
+        body = self.get().written
+        self.assertEqual(cap, len(body["debug"]), "one table load adds one key")
+        kept = sorted(body["debug"])
+        # the newest entries survive, the oldest timestamped keys drop first
+        self.assertEqual(sorted(entries)[-cap:], kept)
+        self.assertEqual(kept[-1], sorted(entries)[-1], "the newest timing entry stays")
+
+    def test_engine_logs_is_a_number_beside_the_named_sections(self):
         import pimepaths
-        # the two shapes a real %TEMP% holds (the prune's own default app name and
-        # the PIME.<machine>.<user> name the C++ text service passes) plus one
-        # Rime.* name with no .log. component, which must not count
-        for name in (ENGINE_LOG_SHORT,
-                     ENGINE_LOG_HOST,
-                     ENGINE_LOG_HOST_WARN,
-                     ENGINE_LOG_NOT_A_LOG,
-                     "unrelated.txt"):
+        # the route's own shape duty: one number beside the three file
+        # sections; the name shape and the count are pinned at the engine
+        # seam in tests/test_rime_log_bounds.py
+        for name in (ENGINE_LOG_SHORT, "unrelated.txt"):
             with open(os.path.join(pimepaths.tempdir(), name), "w", encoding="utf-8") as f:
                 f.write("x\n")
 
         body = self.get().written
-        self.assertEqual(3, body["engineLogs"],
-                         "a name counts when it starts with Rime. and carries a "
-                         ".log. component")
+        self.assertEqual(1, body["engineLogs"])
 
 
 class CinbaseLogsRouteTests(_LogsRouteTests, unittest.TestCase):
@@ -231,6 +252,11 @@ class ChewingLogsRouteTests(_LogsRouteTests, unittest.TestCase):
     # tool reports that section empty instead of gaining a second writer.
     empty_debug = {}
 
+    def debug_json_path(self):
+        # the loader stub's config dir, read the same relative way the tool's
+        # _debug_log_dict opens it
+        return os.path.join("config-dir", "debug.json")
+
     @classmethod
     def setUpClass(cls):
         try:
@@ -242,6 +268,33 @@ class ChewingLogsRouteTests(_LogsRouteTests, unittest.TestCase):
 
 
 _PATH_VARS = ("LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "TMPDIR")
+
+
+class SharedPreviewHelperTests(unittest.TestCase):
+    """One leaf file holds the preview helpers both tools import."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import tornado.web  # noqa: F401
+        except ImportError:
+            raise unittest.SkipTest("tornado not installed for this interpreter")
+        cls.cinbase = _load_cinbase_config_tool()
+        from test_chewing_user_phrase_editor import _load_config_tool
+        cls.chewing = _load_config_tool()
+
+    def test_both_tools_answer_with_the_one_leaf(self):
+        import logpreview
+        for name in ("_log_tail", "_debug_log_dict", "_is_engine_log",
+                     "_engine_log_count"):
+            with self.subTest(helper=name):
+                helper = getattr(logpreview, name)
+                self.assertIs(getattr(self.cinbase, name), helper,
+                              "the tool re-exports the leaf's helper, no copy")
+                self.assertIs(getattr(self.chewing, name), helper,
+                              "the tool re-exports the leaf's helper, no copy")
+        self.assertIs(self.cinbase.LOG_TAIL_LINES, logpreview.LOG_TAIL_LINES)
+        self.assertIs(self.chewing.LOG_TAIL_LINES, logpreview.LOG_TAIL_LINES)
 
 
 def _point_pimepaths_at(directory):

@@ -28,7 +28,7 @@ try:
     from cinbase.config import CIN_BASE_CONFIG, CONFIG_RECORDS, selKeys
 except ModuleNotFoundError:
     from config import CIN_BASE_CONFIG, CONFIG_RECORDS, selKeys
-from pimepaths import localappdata, tempdir
+from pimepaths import localappdata
 
 cfg = CIN_BASE_CONFIG
 cfg.imeDirName = sys.argv[2]
@@ -47,9 +47,12 @@ else:
 
 COOKIE_ID = "cinbase_config_token"
 SERVER_TIMEOUT = 120
-# the paste-back block is one screen, so each file section keeps only this
-# many of its newest lines (see LogsHandler)
-LOG_TAIL_LINES = 20
+# the four-section preview reads its files through the one leaf module
+# beside pimepaths; this tool keeps only its own LogsHandler and config dir.
+# LOG_TAIL_LINES and _is_engine_log ride along as this module's own names:
+# the page pins read them here.
+from logpreview import (  # noqa: F401
+    LOG_TAIL_LINES, _debug_log_dict, _engine_log_count, _is_engine_log, _log_tail)
 
 
 # syspath 參數可包含多個路徑，用 ; 分隔
@@ -213,46 +216,6 @@ class ConfigHandler(BaseHandler):
                 pass
             pass
 
-
-
-def _log_tail(path):
-    """The newest LOG_TAIL_LINES lines of one log file, [] when it is absent."""
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return []
-    return lines[-LOG_TAIL_LINES:]
-
-
-def _debug_log_dict(path):
-    """The module's debug.json as a dict, {} when it was never written."""
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def _is_engine_log(name):
-    """One file of the rime glog set, by the engine's own naming shape.
-
-    librime writes ``Rime.<appname>.log.<LEVEL>.<date>-<time>.<pid>``, and the
-    C++ text service passes an ``appname`` of ``PIME.<machine>.<user>``, so both
-    ``Rime.PIME.log.INFO.…`` and ``Rime.PIME.TABLET-….asdf8.log.WARNING.…`` are
-    real names in the same folder. Matching on the shape rather than on one
-    literal keeps the count true on a host with the longer app name.
-    """
-    return name.startswith("Rime.") and ".log." in name
-
-
-def _engine_log_count():
-    """How many rime glog files the newest-N prune is bounding in the temp dir."""
-    try:
-        names = os.listdir(tempdir())
-    except OSError:
-        return 0
-    return sum(1 for name in names if _is_engine_log(name))
 
 
 class LogsHandler(BaseHandler):

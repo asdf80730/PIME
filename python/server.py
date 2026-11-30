@@ -49,7 +49,7 @@ LOG_BACKUP_COUNT = 3
 
 # The one install-time answer lives in the leaf ``logflag`` beside the two
 # readers; this is the name the server module exposes for it.
-from logflag import LOGGING_ENABLED as PIME_LOGGING_ENABLED
+from logflag import LOGGING_ENABLED as PIME_LOGGING_ENABLED  # noqa: F401
 
 
 def append_error_log(message):
