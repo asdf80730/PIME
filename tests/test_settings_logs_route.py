@@ -47,8 +47,15 @@ LOG_SECTIONS = ["backendLog", "launcherLog", "debug", "engineLogs"]
 # the rotating-handler file and the launcher trace, both under <LOCALAPPDATA>\PIME\Logs
 BACKEND_LOG_NAME = "python_backend.log"
 LAUNCHER_LOG_NAME = "launcher.log"
-# the rime glog prefix the newest-N prune bounds (python/rimebase/librime.py)
-ENGINE_LOG_PREFIX = "Rime.PIME.log."
+# the rime glog names as they really read in %TEMP%: librime writes
+# Rime.<appname>.log.<LEVEL>.<date>-<time>.<pid>, and the C++ text service passes
+# an appname of PIME.<machine>.<user>, so both shapes below occur on one host
+ENGINE_LOG_SHORT = "Rime.PIME.log.INFO.20261201-001904.5988"
+ENGINE_LOG_HOST = "Rime.PIME.TABLET-86D0B728.asdf8.log.INFO.20261201-001904.5988"
+ENGINE_LOG_HOST_WARN = "Rime.PIME.TABLET-86D0B728.asdf8.log.WARNING.20261201-001904.5988"
+# a Rime.* name without the .log. component, so the second half of the shape test
+# has a case that must not count
+ENGINE_LOG_NOT_A_LOG = "Rime.PIME.txt"
 
 
 class FakeRequest:
@@ -179,15 +186,21 @@ class _LogsRouteTests:
 
     def test_engine_logs_counts_only_the_rime_glog_files(self):
         import pimepaths
-        for name in (ENGINE_LOG_PREFIX + "1234.1234",
-                     ENGINE_LOG_PREFIX + "5678.5678",
+        # the two shapes a real %TEMP% holds (the prune's own default app name and
+        # the PIME.<machine>.<user> name the C++ text service passes) plus one
+        # Rime.* name with no .log. component, which must not count
+        for name in (ENGINE_LOG_SHORT,
+                     ENGINE_LOG_HOST,
+                     ENGINE_LOG_HOST_WARN,
+                     ENGINE_LOG_NOT_A_LOG,
                      "unrelated.txt"):
             with open(os.path.join(pimepaths.tempdir(), name), "w", encoding="utf-8") as f:
                 f.write("x\n")
 
         body = self.get().written
-        self.assertEqual(2, body["engineLogs"],
-                         "only the Rime.PIME.log.* files of the prune set are counted")
+        self.assertEqual(3, body["engineLogs"],
+                         "a name counts when it starts with Rime. and carries a "
+                         ".log. component")
 
 
 class CinbaseLogsRouteTests(_LogsRouteTests, unittest.TestCase):

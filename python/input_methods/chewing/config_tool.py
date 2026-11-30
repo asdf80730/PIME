@@ -48,8 +48,6 @@ SERVER_TIMEOUT = 120
 # the paste-back block is one screen, so each file section keeps only this
 # many of its newest lines (see LogsHandler)
 LOG_TAIL_LINES = 20
-# the rime glog prefix bounded by the newest-N prune of python/rimebase/librime.py
-ENGINE_LOG_PREFIX = "Rime.PIME.log."
 
 # syspath 參數可包含多個路徑，用 ; 分隔
 # 此處把 user 設定檔目錄插入到 system-wide 資料檔路徑前
@@ -321,13 +319,25 @@ def _debug_log_dict(path):
         return {}
 
 
+def _is_engine_log(name):
+    """One file of the rime glog set, by the engine's own naming shape.
+
+    librime writes ``Rime.<appname>.log.<LEVEL>.<date>-<time>.<pid>``, and the
+    C++ text service passes an ``appname`` of ``PIME.<machine>.<user>``, so both
+    ``Rime.PIME.log.INFO.…`` and ``Rime.PIME.TABLET-….asdf8.log.WARNING.…`` are
+    real names in the same folder. Matching on the shape rather than on one
+    literal keeps the count true on a host with the longer app name.
+    """
+    return name.startswith("Rime.") and ".log." in name
+
+
 def _engine_log_count():
     """How many rime glog files the newest-N prune is bounding in the temp dir."""
     try:
         names = os.listdir(tempdir())
     except OSError:
         return 0
-    return sum(1 for name in names if name.startswith(ENGINE_LOG_PREFIX))
+    return sum(1 for name in names if _is_engine_log(name))
 
 
 class LogsHandler(BaseHandler):
