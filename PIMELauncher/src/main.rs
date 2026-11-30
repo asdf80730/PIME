@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 
-use pimelauncher::backend_manager::BackendManager;
+use pimelauncher::backend_manager::{pime_logging_value, BackendManager};
 use pimelauncher::backend_registry::BackendRegistry;
 use pimelauncher::elevation;
 use pimelauncher::pipe_server;
@@ -269,58 +269,11 @@ fn default_log_path_for(value: Option<&str>) -> Option<String> {
     )
 }
 
-/// The `RegGetValueW` flags for the logging read: `RRF_RT_REG_SZ` plus the
-/// `KEY_WOW64_64KEY` view. The shipped i686 build is WOW64-redirected, so
-/// the read forces the 64-bit view unconditionally to see what the
-/// installer wrote with `SetRegView 64`.
-fn logging_read_flags() -> windows::Win32::System::Registry::REG_ROUTINE_FLAGS {
-    use windows::Win32::System::Registry::{KEY_WOW64_64KEY, REG_ROUTINE_FLAGS, RRF_RT_REG_SZ};
-    REG_ROUTINE_FLAGS(RRF_RT_REG_SZ.0 | KEY_WOW64_64KEY.0)
-}
-
-/// Reads `HKLM\Software\PIME\EnableLogging`. The shipped i686 build is
-/// WOW64-redirected, so the read forces the 64-bit view with
-/// `KEY_WOW64_64KEY` to see what the installer wrote with `SetRegView 64`.
-fn read_enable_logging_value() -> Option<String> {
-    use windows::core::PCWSTR;
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE};
-    let key: Vec<u16> = "Software\\PIME"
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let name: Vec<u16> = "EnableLogging"
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let mut buf = [0u16; 8];
-    let mut bytes = (buf.len() * 2) as u32;
-    let flags = logging_read_flags();
-    let status = unsafe {
-        RegGetValueW(
-            HKEY_LOCAL_MACHINE,
-            PCWSTR(key.as_ptr()),
-            PCWSTR(name.as_ptr()),
-            flags,
-            None,
-            Some(buf.as_mut_ptr() as *mut core::ffi::c_void),
-            Some(&mut bytes),
-        )
-    };
-    if status.is_err() {
-        return None;
-    }
-    let chars = (bytes as usize / 2).min(buf.len());
-    Some(
-        buf[..chars]
-            .iter()
-            .take_while(|&&c| c != 0)
-            .filter_map(|&c| char::from_u32(c as u32))
-            .collect(),
-    )
-}
-
+/// The default trace path comes from the one install-time answer, read by
+/// the shared `pime_logging_value` helper (same key, value name and
+/// `KEY_WOW64_64KEY` view as the child-env entry beside it).
 fn default_log_path() -> Option<String> {
-    default_log_path_for(read_enable_logging_value().as_deref())
+    default_log_path_for(Some(pime_logging_value().as_str()))
 }
 
 fn setup_logging(args: &LauncherArgs) {
@@ -624,16 +577,6 @@ mod tests {
         assert_eq!(default_log_path_for(Some("0")), None);
         assert_eq!(default_log_path_for(None), None);
         assert_eq!(default_log_path_for(Some("2")), None);
-
-        // The 64-bit view must be forced unconditionally: the shipped i686
-        // exe is WOW64-redirected, so a plain read would miss the value the
-        // installer wrote with `SetRegView 64`. The 64-bit test binary sees
-        // the value either way, so the view is pinned by its own assertion.
-        // 258 = RRF_RT_REG_SZ (2) | KEY_WOW64_64KEY (256), the constants as
-        // declared in the pinned `windows` 0.52 crate source.
-        let flags = logging_read_flags().0;
-        assert_eq!(flags, 258);
-        assert_ne!(flags & 256, 0, "KEY_WOW64_64KEY view bit missing");
     }
 
     #[test]
