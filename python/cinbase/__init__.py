@@ -58,11 +58,12 @@ CHINESE_MODE = 1
 ENGLISH_MODE = 0
 FULLSHAPE_MODE = 1
 HALFSHAPE_MODE = 0
-# The one install-time answer: the backend parsed the launcher's child env
-# ``PIME_LOGGING`` once into ``server.PIME_LOGGING_ENABLED`` (see there); the
-# debug.json writer below follows it.  An un-installed tree carries no such
-# env, so this keeps the present ``False`` the Linux suites rely on.
-from server import PIME_LOGGING_ENABLED as DEBUG_MODE
+# The one install-time answer: the leaf ``python/logflag.py`` parses the
+# launcher's child env ``PIME_LOGGING`` once into ``LOGGING_ENABLED`` (see
+# there); the debug.json writer below follows it.  An un-installed tree
+# carries no such env, so this keeps the present ``False`` the Linux suites
+# rely on.
+from logflag import LOGGING_ENABLED as DEBUG_MODE
 
 # shift + space 熱鍵的 GUID
 SHIFT_SPACE_GUID = "{f1dae0fb-8091-44a7-8a0c-3082a1515447}"

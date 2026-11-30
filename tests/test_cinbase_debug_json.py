@@ -5,60 +5,46 @@
 
 The launcher hands every backend child the answer of
 ``HKLM\\Software\\PIME`` -> ``EnableLogging`` as the child env
-``PIME_LOGGING``; ``server`` parses it once and ``cinbase.DEBUG_MODE`` is that
-one value. With it on, one composed syllable in the 速成 service must leave
+``PIME_LOGGING``; the leaf ``python/logflag.py`` parses it once and both
+``server.PIME_LOGGING_ENABLED`` and ``cinbase.DEBUG_MODE`` are that one value.
+With it on, one composed syllable in the 速成 service must leave
 ``%APPDATA%\\PIME\\chesimplex\\debug.json`` carrying the table-load timing
 entry; with ``0`` or no env at all the file stays absent and the keystroke
 path commits the same character, so the Linux suites that never see an
 installed tree keep the present ``DEBUG_MODE = False`` behaviour.
 """
 
-import importlib.util
 import json
 import os
 import sys
 import unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.path.pardir))
-SERVER_PATH = os.path.join(ROOT, "python", "server.py")
 for _path in (os.path.join(ROOT, "python"), os.path.dirname(os.path.abspath(__file__))):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from test_cinbase_shift_to_english import CinbaseKeyHarness  # noqa: E402
+from test_cinbase_shift_to_english import (  # noqa: E402
+    CinbaseKeyHarness, pime_logging_answer)
 
 
 class CinbaseDebugJsonTests(CinbaseKeyHarness):
     """One syllable, then the observable answer of the ``debug.json`` file."""
 
     def fresh_answer(self, env_value):
-        # Fresh-load the server module in its own namespace so the shared one
-        # keeps its class identities; this exercises the one parse at import.
-        if env_value is None:
-            os.environ.pop("PIME_LOGGING", None)
-        else:
-            os.environ["PIME_LOGGING"] = env_value
-        try:
-            spec = importlib.util.spec_from_file_location(
-                "pime_server_fresh", SERVER_PATH)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module.PIME_LOGGING_ENABLED
-        finally:
-            os.environ.pop("PIME_LOGGING", None)
-
-    def tearDown(self):
-        super().tearDown()
-        # Hand the suites after this one back the pristine un-installed state:
-        # no env, the server's off answer, and DEBUG_MODE derived from it.
-        import cinbase
-        cinbase.DEBUG_MODE = self.fresh_answer(None)
+        # One shared save/restore (tests/test_cinbase_shift_to_english.py)
+        # behind both env-arm files: the server half of the one parse.
+        return pime_logging_answer(env_value)[1]
 
     def set_flag(self, env_value):
         import cinbase
 
         # Mirror the one answer into the cinbase core exactly as the
         # import-time derivation does (``DEBUG_MODE`` is read at call time).
+        # addCleanup pairs with the swap, so the value comes back even when
+        # an assertion fails mid-case.
+        original = cinbase.DEBUG_MODE
+        self.addCleanup(setattr, cinbase, "DEBUG_MODE", original)
         value = self.fresh_answer(env_value)
         cinbase.DEBUG_MODE = value
         return value

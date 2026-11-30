@@ -11,6 +11,7 @@ Each case drives the real 速成 (chesimplex) service with synthesized key
 events and asserts the reply the C++ client would see, plus the mode state.
 """
 
+import importlib.util
 import os
 import sys
 import tempfile
@@ -31,6 +32,42 @@ ime_smoke_runner.install_windows_shims()
 from cinbase import CHINESE_MODE, ENGLISH_MODE  # noqa: E402
 
 VK_SHIFT = 0x10
+
+
+def pime_logging_answer(env_value):
+    """One arm of the single child-env parse, with the ambient value restored.
+
+    The launcher hands every backend child ``PIME_LOGGING`` ("1" on, "0" off);
+    the leaf ``python/logflag.py`` parses it once and ``server`` and cinbase
+    only name that value, so a pin reads both from one call.  Each module is
+    fresh-loaded in its own namespace, so the shared ones keep their class
+    identities for the suites that bind them, and the previous env value is
+    put back rather than popped, so an ambient answer from the runner
+    survives.  Returns the ``(leaf, server)`` pair of parsed flags.
+    """
+    previous = os.environ.get("PIME_LOGGING")
+    if env_value is None:
+        os.environ.pop("PIME_LOGGING", None)
+    else:
+        os.environ["PIME_LOGGING"] = env_value
+    try:
+        # The leaf is a plain import for both readers; drop the cached module
+        # so it re-reads the env this arm just set.
+        sys.modules.pop("logflag", None)
+        leaf_spec = importlib.util.spec_from_file_location(
+            "pime_logflag_fresh", os.path.join(PYTHON_DIR, "logflag.py"))
+        leaf = importlib.util.module_from_spec(leaf_spec)
+        leaf_spec.loader.exec_module(leaf)
+        server_spec = importlib.util.spec_from_file_location(
+            "pime_server_fresh", os.path.join(PYTHON_DIR, "server.py"))
+        server = importlib.util.module_from_spec(server_spec)
+        server_spec.loader.exec_module(server)
+        return leaf.LOGGING_ENABLED, server.PIME_LOGGING_ENABLED
+    finally:
+        if previous is None:
+            os.environ.pop("PIME_LOGGING", None)
+        else:
+            os.environ["PIME_LOGGING"] = previous
 
 
 class CinbaseKeyHarness(unittest.TestCase):
