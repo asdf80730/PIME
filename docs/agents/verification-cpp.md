@@ -30,7 +30,16 @@
   `makensis` is 3.08, the same version `build-and-sign.yaml` pins, and it
   preprocesses and assembles `installer/installer.nsi` in full, vendored
   plugins included. The only failures are `File` directives whose Windows
-  build output is absent. `tests/run_local_tests.sh` therefore copies
+  build output is absent. The narrow invocation is `makensis -V1
+  installer/installer.nsi` run from the scratch staging root **without**
+  `/NOCD`: makensis then chdirs to the script's own directory, which is what
+  the script's relative `!addincludedir "StdUtils.2015-11-16\Include"` and
+  its `..\` `File` paths resolve against; with `/NOCD` both resolve against
+  the shell's CWD instead and the include is reported missing
+  (`!include: could not find: "StdUtils.nsh"`). The vendored Windows build
+  (`tests/run_windows_tool.sh` with `PIME_TOOLS` pointed at the main
+  checkout's `.tools` from a linked worktree) is the same version and runs
+  the same way. `tests/run_local_tests.sh` therefore copies
   `installer/` plus `version.txt`, `LGPL-2.0.txt`, `PSF.txt` and `LICENSE.txt`
   into a temp directory, rewrites each `File ` to `File /nonfatal`, and compiles, so a
   broken script, include or LogicLib block fails locally. That rewrite also
