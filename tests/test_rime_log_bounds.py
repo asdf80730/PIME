@@ -93,6 +93,46 @@ class LogRetentionTests(unittest.TestCase):
         self.assertFalse(os.path.exists(missing))
 
 
+def _restore_temp(saved):
+    """Put the ambient TEMP back, so the next module sees the real one."""
+    if saved is None:
+        os.environ.pop("TEMP", None)
+    else:
+        os.environ["TEMP"] = saved
+
+
+class EngineLogShapeTests(unittest.TestCase):
+    """The glog name shape, pinned at the engine seam for both settings tools.
+
+    The two settings tools answer one ``engineLogs`` number for this folder
+    through ``python/logpreview.py``; the number is right as long as these
+    real names - the prune's own default-app shape and the
+    ``PIME.<machine>.<user>`` shape the C++ text service passes - count, and
+    the ``.txt`` profile beside them does not.
+    """
+
+    NAMES = (
+        "Rime.PIME.log.INFO.20261201-001904.5988",
+        "Rime.PIME.TABLET-86D0F8728.asdf8.log.INFO.20261201-001904.5988",
+        "Rime.PIME.TABLET-86D0F8728.asdf8.log.WARNING.20261201-001904.5988",
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_the_leaf_counts_the_glog_names_and_nothing_else(self):
+        from logpreview import _engine_log_count
+        saved = os.environ.get("TEMP")
+        self.addCleanup(_restore_temp, saved)
+        os.environ["TEMP"] = self.tmp.name
+        for name in self.NAMES + ("Rime.PIME.txt", "unrelated.txt"):
+            touch(os.path.join(self.tmp.name, name))
+        self.assertEqual(3, _engine_log_count(),
+                         "a name counts when it starts with Rime. and carries "
+                         "a .log. component")
+
+
 class SyncSnapshotRetentionTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
