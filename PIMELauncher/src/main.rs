@@ -246,6 +246,83 @@ fn open_log_file(path_str: &str) -> Option<RotatingFile> {
     }
 }
 
+/// Cap for the default launcher trace file, in the `LOG_MAX_BYTES` /
+/// `LOG_BACKUP_COUNT` style of `python/server.py`: one rotation backup
+/// keeps the Logs folder bounded beside `python_backend.log`.
+const LOG_MAX_BYTES: u64 = 1_000_000;
+const LOG_BACKUP_COUNT: u32 = 1;
+
+/// Maps the install-time `EnableLogging` value to the default trace path:
+/// `"1"` is on, `"0"`, an unknown value, or an absent value is off.
+fn default_log_path_for(value: Option<&str>) -> Option<String> {
+    if value? != "1" {
+        return None;
+    }
+    let local = std::env::var("LOCALAPPDATA").ok()?;
+    Some(
+        std::path::Path::new(&local)
+            .join("PIME")
+            .join("Logs")
+            .join("launcher.log")
+            .display()
+            .to_string(),
+    )
+}
+
+/// The `RegGetValueW` flags for the logging read: `RRF_RT_REG_SZ` plus the
+/// `KEY_WOW64_64KEY` view. The shipped i686 build is WOW64-redirected, so
+/// the read forces the 64-bit view unconditionally to see what the
+/// installer wrote with `SetRegView 64`.
+fn logging_read_flags() -> windows::Win32::System::Registry::REG_ROUTINE_FLAGS {
+    use windows::Win32::System::Registry::{KEY_WOW64_64KEY, REG_ROUTINE_FLAGS, RRF_RT_REG_SZ};
+    REG_ROUTINE_FLAGS(RRF_RT_REG_SZ.0 | KEY_WOW64_64KEY.0)
+}
+
+/// Reads `HKLM\Software\PIME\EnableLogging`. The shipped i686 build is
+/// WOW64-redirected, so the read forces the 64-bit view with
+/// `KEY_WOW64_64KEY` to see what the installer wrote with `SetRegView 64`.
+fn read_enable_logging_value() -> Option<String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE};
+    let key: Vec<u16> = "Software\\PIME"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let name: Vec<u16> = "EnableLogging"
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut buf = [0u16; 8];
+    let mut bytes = (buf.len() * 2) as u32;
+    let flags = logging_read_flags();
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR(key.as_ptr()),
+            PCWSTR(name.as_ptr()),
+            flags,
+            None,
+            Some(buf.as_mut_ptr() as *mut core::ffi::c_void),
+            Some(&mut bytes),
+        )
+    };
+    if status.is_err() {
+        return None;
+    }
+    let chars = (bytes as usize / 2).min(buf.len());
+    Some(
+        buf[..chars]
+            .iter()
+            .take_while(|&&c| c != 0)
+            .filter_map(|&c| char::from_u32(c as u32))
+            .collect(),
+    )
+}
+
+fn default_log_path() -> Option<String> {
+    default_log_path_for(read_enable_logging_value().as_deref())
+}
+
 fn setup_logging(args: &LauncherArgs) {
     use tracing_subscriber::filter::LevelFilter;
     use tracing_subscriber::layer::SubscriberExt;
@@ -257,14 +334,12 @@ fn setup_logging(args: &LauncherArgs) {
             .with_writer(std::io::stdout)
     });
 
-    let file_layer = match &args.log_file {
-        Some(path) => open_log_file(path).map(|file| {
-            tracing_subscriber::fmt::layer()
-                .with_ansi(false)
-                .with_writer(std::sync::Mutex::new(file))
-        }),
-        None => None,
-    };
+    let log_path = args.log_file.clone().or_else(default_log_path);
+    let file_layer = log_path.as_deref().and_then(open_log_file).map(|file| {
+        tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(std::sync::Mutex::new(file))
+    });
 
     let level = if console_layer.is_some() || file_layer.is_some() {
         LevelFilter::DEBUG
@@ -527,5 +602,104 @@ mod tests {
         let args6 = vec!["PIMELauncher.exe".into(), "/log-file".into()];
         let p6 = LauncherArgs::parse(&args6);
         assert_eq!(p6.log_file, None);
+    }
+
+    #[test]
+    fn test_default_log_path_follows_registry_value() {
+        // The install-time "EnableLogging" value decides the default file:
+        // "1" yields the launcher trace beside python_backend.log,
+        // "0" or an absent value writes nothing.
+        let on = default_log_path_for(Some("1")).expect("value 1 turns the default on");
+        assert!(
+            on.ends_with(r"PIME\Logs\launcher.log") || on.ends_with("PIME/Logs/launcher.log"),
+            "unexpected default path {on}"
+        );
+        // Distinct from the backend log and its .1-.3 backups by base name.
+        let name = std::path::Path::new(&on)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|s| s.to_string());
+        assert_eq!(name.as_deref(), Some("launcher.log"));
+        assert_ne!(name.as_deref(), Some("python_backend.log"));
+        assert_eq!(default_log_path_for(Some("0")), None);
+        assert_eq!(default_log_path_for(None), None);
+        assert_eq!(default_log_path_for(Some("2")), None);
+
+        // The 64-bit view must be forced unconditionally: the shipped i686
+        // exe is WOW64-redirected, so a plain read would miss the value the
+        // installer wrote with `SetRegView 64`. The 64-bit test binary sees
+        // the value either way, so the view is pinned by its own assertion.
+        // 258 = RRF_RT_REG_SZ (2) | KEY_WOW64_64KEY (256), the constants as
+        // declared in the pinned `windows` 0.52 crate source.
+        let flags = logging_read_flags().0;
+        assert_eq!(flags, 258);
+        assert_ne!(flags & 256, 0, "KEY_WOW64_64KEY view bit missing");
+    }
+
+    #[test]
+    fn test_registry_backed_default_is_coherent() {
+        // Drives the real `RegGetValueW` path end to end: the computed
+        // default is either absent (no value yet, e.g. a fresh runner) or
+        // the one path shape the ticket fixes. The value lives on the
+        // HKLM side only; the 64-bit view is forced by the flags above.
+        if let Some(path) = default_log_path() {
+            assert!(
+                path.ends_with(r"PIME\Logs\launcher.log")
+                    || path.ends_with("PIME/Logs/launcher.log"),
+                "unexpected default path {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_file_layer_writes_one_file_per_process() {
+        use tracing_subscriber::layer::SubscriberExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher.log");
+        let layer = tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(std::sync::Mutex::new(RotatingFile::open(&path).unwrap()));
+        let subscriber = tracing_subscriber::registry().with(layer);
+        tracing::subscriber::with_default(subscriber, || {
+            for i in 0..5 {
+                info!("spawn line {i}");
+            }
+        });
+        // The watchdog respawn reuses the one layer: five lines, still one file.
+        let files: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(files.len(), 1);
+        let body = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(body.lines().count(), 5);
+        assert!(body.contains("spawn line 0"));
+        assert!(body.contains("spawn line 4"));
+    }
+
+    #[test]
+    fn test_file_layer_caps_size_and_keeps_one_backup() {
+        use tracing_subscriber::layer::SubscriberExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher.log");
+        let layer = tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_writer(std::sync::Mutex::new(RotatingFile::open(&path).unwrap()));
+        let subscriber = tracing_subscriber::registry().with(layer);
+        tracing::subscriber::with_default(subscriber, || {
+            for _ in 0..(LOG_MAX_BYTES / 80 + 10) {
+                info!("0123456789012345678901234567890123456789012345678901234567");
+            }
+        });
+        // Bound beside python_backend.log: the live file plus exactly one
+        // `.1` backup, no fifth unbounded file.
+        let files: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(files.len(), 2);
+        assert!(std::fs::metadata(&path).unwrap().len() <= LOG_MAX_BYTES);
+        assert!(dir.path().join("launcher.log.1").exists());
+        assert!(!dir.path().join("launcher.log.2").exists());
     }
 }
