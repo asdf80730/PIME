@@ -50,6 +50,9 @@ TOOLS_WIN=$(cygpath -w "$TOOLS")
 # files are numbered from 1, so a shared folder would let the inner run overwrite
 # the pair the outer is about to read.
 RUN_DIR="${PIME_RUN_DIR:-$TOOLS/.run}"
+# A trailing slash would make the sidecar name `${RUN_DIR}.tally` land *inside*
+# the run dir and go with it, so the name is normalised once here.
+RUN_DIR="${RUN_DIR%/}"
 
 failures=0
 passed=0

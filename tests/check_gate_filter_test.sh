@@ -41,6 +41,7 @@ filtered() {
 ONE=$(filtered 'Python lint')
 NONE=$(filtered 'zzz-no-such-layer')
 rm -rf .tools/.run-filter
+rm -f .tools/.run-filter.tally
 
 total=$(printf '%s\n' "$NONE" | sed -n 's/^filter zzz-no-such-layer: \([0-9]\{1,\}\) layer(s) skipped$/\1/p')
 one_passed=$(printf '%s\n' "$ONE" | sed -n 's/^\([0-9]\{1,\}\) passed, \([0-9]\{1,\}\) failed$/\1/p')
