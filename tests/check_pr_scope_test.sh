@@ -113,6 +113,21 @@ expect() {
     fi
 }
 
+# expect_commits WANT NAME DIR BASE — the fixture branch must hold exactly WANT
+# commits over its base. A hook-vetoed commit leaves the branch on the base, and
+# every `expect 0` on such a branch is then a vacuous PASS: this is the pin that
+# turns that silence red.
+expect_commits() {
+    local want=$1 name=$2 dir=$3 base=$4 got
+    got=$(git -C "$dir" rev-list --count "$base..HEAD" 2>/dev/null) || got=err
+    if [ "$got" = "$want" ]; then
+        printf 'PASS  %s carries %s commit(s)\n' "$name" "$want"
+    else
+        printf 'FAIL  %s: want %s commit(s) over %s, got %s\n' "$name" "$want" "$base" "$got"
+        failures=$((failures + 1))
+    fi
+}
+
 # 1. Integration and local record branch names skip, whatever the checkout looks like.
 expect 125 'integration branch name skips' "$ROOT" local/linux-master
 expect 125 'local record branch skips' "$ROOT" local/stroke-parked
@@ -203,6 +218,7 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         # commit-msg reject leaves the branch on the base, which turns the two
         # FAIL assertions into vacuous PASSes.
         git -C "$work_pyc" commit -qnm 'selftest: bytecode cache in diff' >/dev/null 2>&1
+        expect_commits 1 'bytecode fixture' "$work_pyc" "$base_ref"
         expect 1 'branch carrying bytecode fails the gate' "$work_pyc" "$branch_pyc"
     else
         printf 'SKIP  bytecode FAIL (worktree at %s unavailable)\n' "$base_ref"
@@ -221,11 +237,13 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         printf 'b\n' >"$work_sym/selftest-sym-b.txt"
         git -C "$work_sym" add selftest-sym-a.txt selftest-sym-b.txt >/dev/null 2>&1
         git -C "$work_sym" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        expect_commits 1 'symmetry twin' "$work_sym" "$base_ref"
         expect 0 'picked commit matching its twin passes' "$work_sym" "$branch_sym"
 
         printf 'b2\n' >"$work_sym/selftest-sym-b.txt"
         git -C "$work_sym" add selftest-sym-b.txt >/dev/null 2>&1
         git -C "$work_sym" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        expect_commits 2 'dropped-path pick' "$work_sym" "$base_ref"
         expect 1 'picked commit that dropped a path fails' "$work_sym" "$branch_sym"
     else
         printf 'SKIP  pick symmetry (worktree at %s unavailable)\n' "$base_ref"
@@ -251,11 +269,13 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         git -C "$work_state" add selftest-sym-a.txt selftest-sym-b.txt \
             selftest-sym-int.txt >/dev/null 2>&1
         git -C "$work_state" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        expect_commits 2 'later-state twin source' "$work_state" "$base_ref"
 
         printf 'a3\n' >"$work_pr/selftest-sym-a.txt"
         printf 'b3\n' >"$work_pr/selftest-sym-b.txt"
         git -C "$work_pr" add selftest-sym-a.txt selftest-sym-b.txt >/dev/null 2>&1
         git -C "$work_pr" commit -qnm 'selftest: symmetry twin carries two paths' >/dev/null 2>&1
+        expect_commits 1 'later-state twin mirror' "$work_pr" "$base_ref"
         expect 0 'twin written on a later state does not bite' "$work_pr" "$branch_pr"
     else
         printf 'SKIP  later-state twin (worktree at %s unavailable)\n' "$base_ref"
@@ -279,10 +299,12 @@ if [ -n "$base_ref" ] && git rev-parse --verify --quiet "$base_ref" >/dev/null; 
         git -C "$work_go" add selftest-sym2-a.txt go-backend/server_test.go \
             node/x.test.js >/dev/null 2>&1
         git -C "$work_go" commit -qnm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
+        expect_commits 1 'runner-local suite twin' "$work_go" "$base_ref"
 
         printf 'a\n' >"$work_go2/selftest-sym2-a.txt"
         git -C "$work_go2" add selftest-sym2-a.txt >/dev/null 2>&1
         git -C "$work_go2" commit -qnm 'selftest: twin adds the runner-local suites' >/dev/null 2>&1
+        expect_commits 1 'runner-local-only branch' "$work_go2" "$base_ref"
         expect 0 'runner-local test files stay out of the comparison' "$work_go2" "$branch_go2"
     else
         printf 'SKIP  runner-local suites (worktree at %s unavailable)\n' "$base_ref"
