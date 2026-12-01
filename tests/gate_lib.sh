@@ -54,6 +54,13 @@ gate_sandbox() {
         base=${TMPDIR:-/tmp}
     fi
     tmp=$(mktemp -d "$base/$1.XXXXXX") || return 1
+    # This box's non-PTY shell does not run the EXIT trap below, so the siblings of
+    # this prefix are swept here instead: the leak stays at one directory per run
+    # and the next run reclaims it. The CI bash takes the trap path as before.
+    local sibling
+    for sibling in "$base/$1."*; do
+        [ "$sibling" = "$tmp" ] || rm -rf "$sibling"
+    done
     trap 'rm -rf "$tmp"' EXIT
 }
 
