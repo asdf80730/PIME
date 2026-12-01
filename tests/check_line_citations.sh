@@ -42,6 +42,12 @@ set -u
 
 gate_root 'line citations' || exit $?
 
+# The count is tree-relative: a linked worktree scans fewer files than the main
+# checkout (the git-excluded tracker layer), so the tally names both to make a
+# quoted number re-checkable.
+HEAD_SHORT=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)
+export HEAD_SHORT
+
 # The two name lists go to plain files next to the checkout: a native awk maps a
 # /tmp argument differently from this shell, so both sides get the same string.
 all_list=".pime-citations-all.$$"
@@ -234,7 +240,7 @@ END {
         print "SKIP  line citations (no citation found in any tracked file)"
         exit 125
     }
-    printf("checked %d citation(s)\n", checked)
+    printf("checked %d citation(s) in %s @ %s\n", checked, ENVIRON["ROOT"], ENVIRON["HEAD_SHORT"])
     exit (bad ? 1 : 0)
 }
 ' "$all_list" "$scan_list" "${files[@]}"

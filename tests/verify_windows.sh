@@ -471,6 +471,10 @@ if [ "$STATUS_NOW" != "$STATUS_BEFORE" ]; then
 fi
 # A failing layer's own output is what has to be read; deleting it here sends the
 # reader into a rerun of a three-minute step.
+# The tally is the number later records quote, and a green run deletes the step
+# logs with the run dir, so the line itself is kept one level up: `${RUN_DIR}.tally`
+# survives either way and names the HEAD the layers judged.
+printf '%s %d passed, %d failed\n' "${HEAD_NOW:-unknown}" "$passed" "$failures" >"${RUN_DIR}.tally"
 if [ "$failures" -eq 0 ]; then
 	rm -rf "$RUN_DIR"
 else
@@ -481,4 +485,5 @@ if [ -n "$FILTER" ]; then
 	printf 'filter %s: %d layer(s) skipped\n' "$FILTER" "$skipped"
 fi
 printf '\n%d passed, %d failed\n' "$passed" "$failures"
+printf 'tally file: %s\n' "${RUN_DIR}.tally"
 [ "$failures" -eq 0 ]

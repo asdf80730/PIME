@@ -159,7 +159,12 @@ file position, and a reused file makes a later layer begin mid-line), plus
 without rerunning the step. Read that pair with a `for` glob
 (`for f in .tools/.run/fail-*; do sed -n '1,12p' "$f"; done`): it expands to
 nothing when no layer failed and the loop simply does not run, while `ls` with the
-same glob dies with `os error 123` on an empty match.
+same glob dies with `os error 123` on an empty match. A green run deletes that
+directory, so the number it printed survives only in `.tools/.run.tally`: one line,
+`<full head sha> N passed, M failed`, written by the runner itself and named on the
+line below the tally. Quote that file or the printed line rather than a remembered
+total, and set `PIME_RUN_DIR` to a `$USERPROFILE` path when a step log must outlive a
+green run.
 
 An optional first word filters the layers: `bash tests/verify_windows.sh ruff`
 or `bash tests/verify_windows.sh "PR bodies"` runs only the labels holding that
