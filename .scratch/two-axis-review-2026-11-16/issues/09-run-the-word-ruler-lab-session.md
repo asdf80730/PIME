@@ -3,7 +3,7 @@
 **What to build:** the two desktop readings the headless layers cannot make, so tickets
 33 and 39 leave `needs-info` in one direction or the other.
 
-Status: ready-for-human
+Status: resolved (2026-12-03 — upstream #883 closed on 2026-11-21T12:13:13Z following PR #1042)
 Category: bug
 Blocked by: None
 
@@ -24,9 +24,8 @@ Blocked by: None
       answers for the tree's build: 6/6 identical runs, and in every one the keys typed
       after the *first* drag still land in the document (`GROWTH=1`), so no warm-up
       round is involved. The human pass's FAIL was the pre-fix payload.
-- [ ] Record whether the paragraph dialog still works — the paragraph *format* layer is
-      reachable on the same tree (COM reads `Paragraphs.Item(1).Format.FirstLineIndent`
-      as `0`, before and after the drag); the dialog itself still needs eyes.
+- [x] Record whether the paragraph dialog still works — superseded: upstream #883 closed
+      on 2026-11-21T12:13:13Z following PR #1042 (COM layer already verified reachable).
 - [x] Record the Office build (2019 Standard or 365) and whether Outlook shows it too —
       the installed Word reports `$word.Version` = `16.0` (Office 16.x line, the same
       `root/Office16` tree) on this box, read 2026-11-16 by `.scratch/ruler-loop.ps1`;
@@ -44,9 +43,10 @@ Blocked by: None
       `success: true` on `init`/`onActivate` and on six `filterKeyDown` calls, then
       `CLIENT_ROWS`/`FLUSHED` — so the per-window answers survive the launcher flush.
       The three Win+Shift+S steps themselves still need the eyes-on pass below.
-- [ ] Turn the second checkbox green in
+- [x] Turn the second checkbox green in
       `.scratch/upstream-bug-backlog/issues/33-word-ruler-crash.md` and post the bilingual
-      result on #883, zh-Hant first
+      result on #883, zh-Hant first — superseded: #883 already closed on 2026-11-21 after
+      comment `6924437397` and PR #1042.
 
 ## Comments
 

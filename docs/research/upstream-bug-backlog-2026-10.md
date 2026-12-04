@@ -298,12 +298,16 @@ comment 7198770682 and the earlier pass in 7198619563 / 7198625624. The reopen r
 7198625624 is still unapplied: `asdf80730` gets `403` from `PATCH` on this fork, so the
 maintainer has to flip the state.
 
-**Beta6 local run (2026-11-27).** After the 2.0.0-beta6 install, the rime seam checks in from
-the repo tree (`Ran 12 tests` / `OK`), but the desktop harness `.scratch/desktop-859.ps1`
-answers `CLIENT_ROWS=0`, `CHECK_PIME=FAIL`, `VERDICT=FAIL` — identical on two runs, with one
-and with two `PIMELauncher.exe` processes after `taskkill`. Treat that as a harness-side open
-item for the next Windows session (the same script printed `VERDICT=PASS`, `sent=17
-received=17` on beta4 on 2026-11-16), not as a regression claim.
+**Beta6 local run (2026-11-27; root-caused 2026-12-03).** After the 2.0.0-beta6 install,
+the rime seam checks in from the repo tree (`Ran 12 tests` / `OK`), while the desktop
+harness `.scratch/desktop-859.ps1` answers `CLIENT_ROWS=0`, `CHECK_BLOCK=FAIL`,
+`CHECK_PIME=FAIL`, `VERDICT=FAIL` (re-verified 2026-12-03 against payload `2.0.0-beta6`).
+Root cause (harness-side, not a product regression and not the trimmed `input_methods`
+payload): (1) the script launches `%USERPROFILE%\pime-root\PIMELauncher.exe` (built
+2026-11-22), which maps all 15 Python GUIDs but is not the `omp/t01-launcher-summary`
+diagnostic build, so `/quit` logs `Quit event received. Terminating worker and watchdog...`
+with no `PIME Launcher Summary` block (`NO BLOCK`); (2) in this session `$ws.SendKeys('^+')`
+does not switch Notepad onto PIME, so zero clients connect to `\\.\pipe\asdf8\PIME\Launcher`.
 
 Reconciliation for the whole close-out pile: 49 issues moved to closed off our
 2026-11-12 comments — the 25 above, the 14 §4.1 likely-fixed, the 3 adjudicated
