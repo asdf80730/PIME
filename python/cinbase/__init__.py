@@ -50,6 +50,13 @@ from .cintablebase import CinTableBase
 from .debug import Debug
 from .candidate_view import CandidateView, Move
 from .homophone_query import HomophoneQuery
+from .menu_controller import (
+    CommandAction,
+    CommitAction,
+    MenuController,
+    MenuData,
+    NavigateAction,
+)
 from .wildcard_query import WildcardQuery
 from . import capabilities
 
@@ -162,14 +169,11 @@ class CinBase:
         cbTS.lastKeyDownTime = 0.0
         cbTS.lastKeyEvent = None
 
-        cbTS.menucandidates = []
         cbTS.smenucandidates = []
         cbTS.wildcardQuery = WildcardQuery()
 
         cbTS.candidateView = CandidateView()
-
-        cbTS.emojitype = 0
-        cbTS.prevmenutypelist = []
+        cbTS.menu = MenuController()
 
         cbTS.compositionBufferString = ""
         cbTS.compositionBufferCursor = 0
@@ -181,13 +185,10 @@ class CinBase:
         cbTS.selcandmode = False
 
         cbTS.initCinBaseState = False
-        cbTS.showmenu = False
-        cbTS.switchmenu = False
         cbTS.closemenu = True
         cbTS.tempEnglishMode = False
         cbTS.multifunctionmode = False
         cbTS.menumode = False
-        cbTS.emojimenumode = False
         cbTS.menusymbolsmode = False
         cbTS.ctrlsymbolsmode = False
         cbTS.fullsymbolsmode = False
@@ -209,8 +210,6 @@ class CinBase:
         cbTS.autoShowCandWhenMaxChar = False
         cbTS.lastCommitString = ""
         cbTS.lastCompositionCharLength = 0
-        cbTS.menutype = 0
-        cbTS.resetMenuCand = False
         cbTS.keepComposition = False
         cbTS.keepType = ""
 
@@ -599,7 +598,7 @@ class CinBase:
         if cbTS.multifunctionmode:
             cbTS.canUseSelKey = True
 
-        if cbTS.langMode == CHINESE_MODE and not cbTS.showmenu:
+        if cbTS.langMode == CHINESE_MODE and not cbTS.menu.active:
             if len(cbTS.compositionChar) == 0 and charStr == leadInKey and not cbTS.imeDirName == "cheez":
                 cbTS.compositionChar += charStr
                 if cbTS.compositionBufferMode:
@@ -624,7 +623,7 @@ class CinBase:
                     elif charStrLow == 'e':
                         cbTS.multifunctionmode = False
                         cbTS.closemenu = False
-                        cbTS.emojimenumode = True
+                        cbTS.menu.emoji_direct = True
                 elif self.isSymbolsChar(keyCode) or self.isNumberChar(keyCode):
                     if cbTS.imeDirName == "chedayi":
                         if charStr in "'[]-\\":
@@ -845,33 +844,22 @@ class CinBase:
                         cbTS.isShowCandidates = True
                         cbTS.isSelKeysChanged = True
 
-                if not cbTS.emojimenumode:
-                    cbTS.menutype = 0
-                    menu = ["功能設定", menu_OutputSimpChinese, "功能開關", "特殊符號", "注音符號", "外語文字", "表情符號"]
-                    cbTS.setCandidateList(menu)
-                else:
-                    cbTS.menutype = 7
-                    cbTS.setCandidateList(self.emojimenulist)
+                menu_data = self._menuData(cbTS)
+                cbTS.setCandidateList(cbTS.menu.open(menu_data))
 
-                cbTS.menucandidates = cbTS.candidateList
-                cbTS.prevmenutypelist = []
-                cbTS.showmenu = True
-
-            if cbTS.showmenu:
+            if cbTS.menu.active:
+                menu_data = self._menuData(cbTS)
                 cbTS.menumode = True
                 cbTS.closemenu = False
-                candidates = cbTS.menucandidates
                 view = cbTS.candidateView
-                view.refresh(candidates)
+                view.refresh(cbTS.menu.candidates)
                 candCursor = view.cursor
-
 
                 # 候選清單分頁
                 cbTS.setCandidateList(list(view.page_items))
                 if not cbTS.isSelKeysChanged:
                     cbTS.setShowCandidates(True)
-                cbTS.resetMenuCand = False
-                itemName = ""
+                selected_item = ""
 
                 # 選單按鍵處理
                 if keyCode == VK_UP:  # 游標上移
@@ -890,165 +878,52 @@ class CinBase:
                     view.move(Move.PAGE_UP)
                 elif keyCode == VK_NEXT:  # Page Down 鍵
                     view.move(Move.PAGE_DOWN)
-                elif keyCode == VK_ESCAPE: # ESC 鍵
-                    cbTS.showmenu = False
-                    cbTS.emojimenumode = False
-                    cbTS.menutype = 0
-                    cbTS.prevmenutypelist = []
+                elif keyCode == VK_ESCAPE:  # ESC 鍵
+                    cbTS.menu.close()
                     if cbTS.compositionBufferMode:
                         self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
                     self.resetComposition(cbTS)
-                elif self.isInSelKeys(cbTS, charCode) and not keyEvent.isKeyDown(VK_SHIFT): # 使用選字鍵執行項目或輸出候選字
+                elif self.isInSelKeys(cbTS, charCode) and not keyEvent.isKeyDown(VK_SHIFT):  # 使用選字鍵執行項目或輸出候選字
                     index = cbTS.selKeys.index(charStr)
                     if index < view.page_size and index < len(cbTS.candidateList):
                         view.select(index)
                         candCursor = view.cursor
-                        itemName = cbTS.candidateList[candCursor]
-                        cbTS.switchmenu = True
+                        selected_item = cbTS.candidateList[candCursor]
                 elif keyCode == VK_RETURN:  # 按下 Enter 鍵
-                    itemName = cbTS.candidateList[candCursor]
-                    cbTS.switchmenu = True
-                elif keyCode == VK_SPACE: # 按下空白鍵
+                    selected_item = cbTS.candidateList[candCursor]
+                elif keyCode == VK_SPACE:  # 按下空白鍵
                     if cbTS.switchPageWithSpace:
                         view.move(Move.PAGE_DOWN, wrap=True)
                     else:
-                        itemName = cbTS.candidateList[candCursor]
-                        cbTS.switchmenu = True
+                        selected_item = cbTS.candidateList[candCursor]
                 elif keyCode == VK_BACK:
-                    if cbTS.prevmenutypelist:
-                        prevmenutype, snapshot = cbTS.prevmenutypelist.pop()
-                        cbTS.menutype = prevmenutype
-                        self.switchMenuCand(cbTS, prevmenutype)
-                        view.load(cbTS.menucandidates, snapshot.page, snapshot.cursor)
+                    restored = cbTS.menu.back(menu_data)
+                    if restored is not None:
+                        prev_cands, snapshot = restored
+                        view.load(prev_cands, snapshot.page, snapshot.cursor)
 
                 # 選單切換及執行
-                if cbTS.switchmenu and not itemName == "":
-                    cbTS.switchmenu = False
-                    if cbTS.menutype == 0 and itemName == "功能開關": # 切至功能開關頁面
-                        cbTS.menucandidates = cbTS.smenucandidates
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 1)
-                    elif cbTS.menutype == 0 and itemName == "特殊符號": # 切至特殊符號頁面
-                        cbTS.menucandidates = cbTS.symbols.getKeyNames()
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 2)
-                    elif cbTS.menutype == 0 and itemName == "注音符號": # 切至注音符號頁面
-                        cbTS.menucandidates = cbTS.bopomofolist
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 4)
-                    elif cbTS.menutype == 0 and itemName == "外語文字": # 切至外語文字頁面
-                        cbTS.menucandidates = cbTS.flangs.getKeyNames()
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 5)
-                    elif cbTS.menutype == 0 and itemName == "表情符號": # 切至表情符號頁面
-                        cbTS.menucandidates = self.emojimenulist
-                        if not cbTS.emojimenumode:
-                            cbTS.resetMenuCand = self.switchMenuType(cbTS, 7)
+                if selected_item:
+                    action = cbTS.menu.select(selected_item, menu_data, view.snapshot())
+                    if isinstance(action, NavigateAction):
+                        view.replace(action.candidates)
+                    elif isinstance(action, CommandAction):
+                        self.onMenuCommand(cbTS, action.command_id, action.command_type)
+                        if cbTS.compositionBufferMode:
+                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
+                        self.resetComposition(cbTS)
+                    elif isinstance(action, CommitAction):
+                        if cbTS.compositionBufferMode:
+                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
+                            self.setCompositionBufferString(cbTS, action.text, 0)
+                            cbTS.compositionBufferType = action.buffer_type
+                            cbTS.compositionBufferMenuItem = action.buffer_item
+                            self.setCompositionBufferChar(
+                                cbTS, action.buffer_type, action.buffer_item, cbTS.compositionBufferCursor
+                            )
                         else:
-                            cbTS.resetMenuCand = self.switchMenuType(cbTS, 7, record=False)
-                    elif cbTS.menutype == 0: # 執行主頁面其它項目
-                        menu = ["功能設定", menu_OutputSimpChinese, "功能開關", "特殊符號", "注音符號", "外語文字", "表情符號"]
-                        i = menu.index(itemName)
-                        self.onMenuCommand(cbTS, i, 0)
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-                    elif cbTS.menutype == 1: # 執行功能開關頁面項目
-                        i = cbTS.smenucandidates.index(itemName)
-                        self.onMenuCommand(cbTS, i, 1)
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-                    elif cbTS.menutype == 2: # 切至特殊符號子頁面
-                        if cbTS.compositionBufferMode:
-                            cbTS.compositionBufferMenuItem = cbTS.candidateList[candCursor]
-                        cbTS.menucandidates = cbTS.symbols.getCharDef(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 3)
-                    elif cbTS.menutype == 3: # 執行特殊符號子頁面項目
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                            self.setCompositionBufferString(cbTS, cbTS.candidateList[candCursor], 0)
-                            cbTS.compositionBufferType = "menusymbols"
-                            self.setCompositionBufferChar(cbTS, cbTS.compositionBufferType, cbTS.compositionBufferMenuItem, cbTS.compositionBufferCursor)
-                        else:
-                            cbTS.setCommitString(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-                    elif cbTS.menutype == 4: # 執行注音符號頁面項目
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                            self.setCompositionBufferString(cbTS, cbTS.candidateList[candCursor], 0)
-                            cbTS.compositionBufferType = "menubopomofo"
-                            self.setCompositionBufferChar(cbTS, cbTS.compositionBufferType, 'none', cbTS.compositionBufferCursor)
-                        else:
-                            cbTS.setCommitString(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-                    elif cbTS.menutype == 5: # 切至外語文字子頁面
-                        if cbTS.compositionBufferMode:
-                            cbTS.compositionBufferMenuItem = cbTS.candidateList[candCursor]
-                        cbTS.menucandidates = cbTS.flangs.getCharDef(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 6)
-                    elif cbTS.menutype == 6: # 執行外語文字子頁面項目
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                            self.setCompositionBufferString(cbTS, cbTS.candidateList[candCursor], 0)
-                            cbTS.compositionBufferType = "menuflangs"
-                            self.setCompositionBufferChar(cbTS, cbTS.compositionBufferType, cbTS.compositionBufferMenuItem, cbTS.compositionBufferCursor)
-                        else:
-                            cbTS.setCommitString(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-                    elif cbTS.menutype == 7: # 切換至表情符號分類頁面
-                        menutype = 8
-                        i = self.emojimenulist.index(cbTS.candidateList[candCursor])
-                        if i == 0:
-                            cbTS.emojitype = 0
-                            cbTS.menucandidates = self.emoji.emoticons_keynames
-                        elif i == 1:
-                            cbTS.emojitype = 1
-                            cbTS.menucandidates = self.emoji.pictographs_keynames
-                        elif i == 2:
-                            cbTS.emojitype = 2
-                            cbTS.menucandidates = self.emoji.miscellaneous_keynames
-                        elif i == 3:
-                            cbTS.emojitype = 3
-                            cbTS.menucandidates = self.emoji.dingbats_keynames
-                        elif i == 4:
-                            cbTS.emojitype = 4
-                            cbTS.menucandidates = self.emoji.transport_keynames
-                        elif i == 5:
-                            cbTS.emojitype = 5
-                            cbTS.menucandidates = self.emoji.modifiercolor
-                            menutype = 9
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, menutype)
-                    elif cbTS.menutype == 8: # 切換至表情符號分類子頁面
-                        if cbTS.emojitype == 0:
-                            if cbTS.compositionBufferMode:
-                                cbTS.compositionBufferMenuItem = "emoticons," + cbTS.candidateList[candCursor]
-                            cbTS.menucandidates = self.emoji.getCharDef("emoticons", cbTS.candidateList[candCursor])
-                        elif cbTS.emojitype == 1:
-                            if cbTS.compositionBufferMode:
-                                cbTS.compositionBufferMenuItem = "pictographs," + cbTS.candidateList[candCursor]
-                            cbTS.menucandidates = self.emoji.getCharDef("pictographs", cbTS.candidateList[candCursor])
-                        elif cbTS.emojitype == 2:
-                            if cbTS.compositionBufferMode:
-                                cbTS.compositionBufferMenuItem = "miscellaneous," + cbTS.candidateList[candCursor]
-                            cbTS.menucandidates = self.emoji.getCharDef("miscellaneous", cbTS.candidateList[candCursor])
-                        elif cbTS.emojitype == 3:
-                            if cbTS.compositionBufferMode:
-                                cbTS.compositionBufferMenuItem = "dingbats," + cbTS.candidateList[candCursor]
-                            cbTS.menucandidates = self.emoji.getCharDef("dingbats", cbTS.candidateList[candCursor])
-                        elif cbTS.emojitype == 4:
-                            if cbTS.compositionBufferMode:
-                                cbTS.compositionBufferMenuItem = "transport," + cbTS.candidateList[candCursor]
-                            cbTS.menucandidates = self.emoji.getCharDef("transport", cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.switchMenuType(cbTS, 9)
-                    elif cbTS.menutype == 9: # 執行表情符號分類子頁面項目
-                        if cbTS.compositionBufferMode:
-                            self.removeCompositionBufferString(cbTS, len(cbTS.compositionChar), True)
-                            self.setCompositionBufferString(cbTS, cbTS.candidateList[candCursor], 0)
-                            cbTS.compositionBufferType = "menuemoji"
-                            self.setCompositionBufferChar(cbTS, cbTS.compositionBufferType, cbTS.compositionBufferMenuItem, cbTS.compositionBufferCursor)
-                        else:
-                            cbTS.setCommitString(cbTS.candidateList[candCursor])
-                        cbTS.resetMenuCand = self.closeMenuCand(cbTS)
-
-                if cbTS.resetMenuCand and cbTS.showmenu:
-                    view.replace(cbTS.menucandidates)
+                            cbTS.setCommitString(action.text)
+                        self.resetComposition(cbTS)
 
                 # 更新選字視窗游標位置
                 candCursor = view.cursor
@@ -1156,7 +1031,7 @@ class CinBase:
                 cbTS.ctrlsymbolsmode = False
 
         # 大易須換回選字鍵
-        if not cbTS.showmenu:
+        if not cbTS.menu.active:
             if cbTS.imeDirName == "chedayi":
                 cbTS.selKeys = "'[]-\\"
                 if not self.candselKeys == "0'[]-\\":
@@ -1479,7 +1354,7 @@ class CinBase:
                             self.resetComposition(cbTS)
 
         if cbTS.langMode == CHINESE_MODE and len(cbTS.compositionChar) >= 1 and not cbTS.menumode and not cbTS.multifunctionmode:
-            cbTS.showmenu = False
+            cbTS.menu.close()
             if not cbTS.directShowCand and not cbTS.selcandmode:
                 if not cbTS.lastCompositionCharLength == len(cbTS.compositionChar):
                     cbTS.lastCompositionCharLength = len(cbTS.compositionChar)
@@ -2297,7 +2172,7 @@ class CinBase:
                     # 連續幾次輕點就切幾次；自動重複 (repeatCount > 1) 不另計
                     for _ in range(max(1, cbTS.shiftTapCount)):
                         self.toggleLanguageMode(cbTS)
-                    cbTS.showmenu = False
+                    cbTS.menu.close()
                     cbTS.multifunctionmode = False
                     # 只有還需要編輯區動作（提示訊息或清組字區）時才要求 onKeyUp()
                     cbTS.isLangModeChanged = (
@@ -2495,7 +2370,7 @@ class CinBase:
     # 切換到其他應用程式或其他原因，導致我們的輸入法被強制關閉，此時
     # forced 參數會是 True，在這種狀況下，要清除一些 buffer
     def onCompositionTerminated(self, cbTS, forced):
-        if not cbTS.showmenu and not cbTS.keepComposition:
+        if not cbTS.menu.active and not cbTS.keepComposition:
             self.resetComposition(cbTS)
 
         if cbTS.compositionBufferMode:
@@ -2636,47 +2511,16 @@ class CinBase:
                 cbTS.homophoneQuery = not cbTS.homophoneQuery
 
 
-    def switchMenuType(self, cbTS, menutype, record=True):
-        if record:
-            cbTS.prevmenutypelist.append((cbTS.menutype, cbTS.candidateView.snapshot()))
-        else:
-            cbTS.prevmenutypelist = []
-        cbTS.menutype = menutype
-        return True
-
-
-    def closeMenuCand(self, cbTS):
-        cbTS.showmenu = False
-        cbTS.emojimenumode = False
-        cbTS.menutype = 0
-        cbTS.prevmenutypelist = []
-        self.resetComposition(cbTS)
-        return True
-
-
-    def switchMenuCand(self, cbTS, menutype):
-        if menutype == 0:
-            menu_OutputSimpChinese = "輸出繁體" if cbTS.outputSimpChinese else "輸出簡體"
-            cbTS.menucandidates = ["功能設定", menu_OutputSimpChinese, "功能開關", "特殊符號", "注音符號", "外語文字", "表情符號"]
-        if menutype == 2:
-            cbTS.menucandidates = cbTS.symbols.getKeyNames()
-        if menutype == 5:
-            cbTS.menucandidates = cbTS.menucandidates = cbTS.flangs.getKeyNames()
-        if menutype == 7:
-            cbTS.menucandidates = self.emojimenulist
-        if menutype == 8:
-            if cbTS.emojitype == 0:
-                cbTS.menucandidates = self.emoji.emoticons_keynames
-            elif cbTS.emojitype == 1:
-                cbTS.menucandidates = self.emoji.pictographs_keynames
-            elif cbTS.emojitype == 2:
-                cbTS.menucandidates = self.emoji.miscellaneous_keynames
-            elif cbTS.emojitype == 3:
-                cbTS.menucandidates = self.emoji.dingbats_keynames
-            elif cbTS.emojitype == 4:
-                cbTS.menucandidates = self.emoji.transport_keynames
-            elif cbTS.emojitype == 5:
-                cbTS.menucandidates = self.emoji.modifiercolor
+    def _menuData(self, cbTS):
+        return MenuData(
+            output_simp_chinese=cbTS.outputSimpChinese,
+            toggle_items=cbTS.smenucandidates,
+            symbols=cbTS.symbols,
+            bopomofo=cbTS.bopomofolist,
+            flangs=cbTS.flangs,
+            emoji=self.emoji,
+            emoji_categories=self.emojimenulist,
+        )
 
     # 重置輸入的字根
     def resetComposition(self, cbTS):
@@ -2813,7 +2657,7 @@ class CinBase:
     # 執行一次單按 Shift 的切換：語言模式、語言列按鈕、提示訊息與編輯區
     def applyShiftLanguageToggle(self, cbTS):
         self.toggleLanguageMode(cbTS)
-        cbTS.showmenu = False
+        cbTS.menu.close()
         cbTS.multifunctionmode = False
         if not cbTS.hidePromptMessages and not cbTS.client.isUiLess:
             message = '中文模式' if cbTS.langMode == CHINESE_MODE else '英數模式'

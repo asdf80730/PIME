@@ -280,13 +280,13 @@ class ChebihuaServiceTests(unittest.TestCase):
         self.press(service, ord("M"), shift=True)
         # smenuitems and smenucandidates are filled as the menu opens, in parallel.
         self.assertIn("intelligentSelect", service.smenuitems)
-        self.assertEqual(0, service.menutype, "the 功能選單 did not open")
+        self.assertEqual(0, service.menu.page, "the 功能選單 did not open")
 
         for _ in range(service.candidateList.index("功能開關")):
             self.force_press(service, 0, VK_RIGHT)
         self.assertEqual("功能開關", service.candidateList[service.candidateView.cursor])
         self.force_press(service, VK_SPACE, VK_SPACE)
-        self.assertEqual(1, service.menutype, "the 功能開關 page did not open")
+        self.assertEqual(1, service.menu.page, "the 功能開關 page did not open")
 
         index = service.smenuitems.index("intelligentSelect")
         self.force_press(service, 0, VK_HOME)

@@ -131,7 +131,7 @@ class CinbaseCandidateNavigationTests(unittest.TestCase):
 
         self.send(service, 0x60, 0xC0, oem3=True)
         self.send(service, ord("M"), ord("M"), printable=True)
-        self.assertTrue(service.showmenu)
+        self.assertTrue(service.menu.active)
         main_items = list(service.candidateList)
         self.assertEqual(len(main_items), 7)
 
@@ -140,11 +140,11 @@ class CinbaseCandidateNavigationTests(unittest.TestCase):
         self.send(service, 0, 0x28)
         self.assertEqual(service.candidateCursor, 6)
         self.send(service, 0, 0x0D)
-        self.assertNotEqual(service.menutype, 0)
+        self.assertNotEqual(service.menu.page, 0)
         self.assertEqual((service.candidateView.page, service.candidateCursor), (0, 0))
 
         self.send(service, 0, 0x08)
-        self.assertEqual(service.menutype, 0)
+        self.assertEqual(service.menu.page, 0)
         self.assertEqual(service.candidateCursor, 6)
         self.assertEqual(service.candidateView.page, 0)
         self.assertEqual(list(service.candidateList), main_items)
@@ -159,14 +159,14 @@ class CinbaseCandidateNavigationTests(unittest.TestCase):
 
         self.send(service, 0x60, 0xC0, oem3=True)
         self.send(service, ord("M"), ord("M"), printable=True)
-        self.assertEqual(service.menutype, 0)
+        self.assertEqual(service.menu.page, 0)
         self.assertEqual(service.candidateList[2], "功能開關")
 
         # "3" is the sel key of the third entry; only that entry leaves the main menu.
         self.send(service, ord("3"), ord("3"), printable=True)
-        self.assertEqual(service.menutype, 1)
+        self.assertEqual(service.menu.page, 1)
         self.assertEqual((service.candidateView.page, service.candidateCursor), (0, 0))
-        self.assertEqual(service.candidateList[0], service.menucandidates[0])
+        self.assertEqual(service.candidateList[0], service.menu.candidates[0])
 
     def test_phrase_candidates_page_through_the_view(self):
         service = self.activate_checj()

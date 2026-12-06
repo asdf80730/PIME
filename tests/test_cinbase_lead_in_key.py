@@ -69,7 +69,7 @@ class CinbaseLeadInKeyTests(CinbaseKeyHarness):
         self.send(service, SEMICOLON, 0xBA)
         self.send(service, ord("M"), 0x4D, printable=True, shift=True)
 
-        self.assertTrue(service.showmenu, "the menu opened with the old prefix only")
+        self.assertTrue(service.menu.active, "the menu opened with the old prefix only")
 
 
 if __name__ == "__main__":
