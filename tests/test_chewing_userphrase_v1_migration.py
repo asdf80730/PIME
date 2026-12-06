@@ -369,9 +369,9 @@ class ConfigToolRowsTests(unittest.TestCase):
             raise unittest.SkipTest("tornado not installed for this interpreter")
         cls.migrate_module = _load_migrate_module()
 
-    def _load_config_tool(self, db_path):
-        """Import config_tool.py over ``db_path``, as production orders it:
-        the migration step first, then the context construction."""
+    def _open_config_tool_rows(self, db_path):
+        """Open chewing context via config_tool.open_chewing_context() over
+        ``db_path``, as production orders it: migration first, then context."""
         stub_chewing = types.ModuleType("libchewing")
         stub_chewing.ChewingContext = _FileBackedStubContext
         stub_chewing.CHEWING_DATA_DIR = os.path.join(PYTHON_DIR, "libchewing",
@@ -401,8 +401,18 @@ class ConfigToolRowsTests(unittest.TestCase):
             ("input_methods.chewing.userphrase_migrate", stub_migrate),
             ("userphrase_migrate", stub_migrate),
         ]
-        return _load_from_file("pime_chewing_config_tool", CONFIG_TOOL_SOURCE,
-                               injected)
+        config_tool = _load_from_file("pime_chewing_config_tool",
+                                      CONFIG_TOOL_SOURCE, injected)
+        saved = {name: sys.modules.get(name) for name, _ in injected}
+        sys.modules["libchewing"] = stub_chewing
+        try:
+            ctx = config_tool.open_chewing_context()
+        finally:
+            if saved["libchewing"] is None:
+                sys.modules.pop("libchewing", None)
+            else:
+                sys.modules["libchewing"] = saved["libchewing"]
+        return config_tool._user_phrase_rows(ctx)
 
     def setUp(self):
         self._dir = tempfile.TemporaryDirectory()
@@ -411,21 +421,19 @@ class ConfigToolRowsTests(unittest.TestCase):
         _write_v1_db(self.db_path)
 
     def test_editor_list_sees_the_migrated_phrases(self):
-        config_tool = self._load_config_tool(self.db_path)
+        rows = self._open_config_tool_rows(self.db_path)
         self.assertEqual(
-            {row["phrase"]: row["bopomofo"]
-             for row in config_tool._user_phrase_rows()},
+            {row["phrase"]: row["bopomofo"] for row in rows},
             EXPECTED_ROWS)
 
     def test_editor_list_answers_the_pre_upgrade_row_count(self):
         """The migrated file is what the list reads, so nothing is hidden."""
-        config_tool = self._load_config_tool(self.db_path)
-        self.assertEqual(len(config_tool._user_phrase_rows()),
-                         PRE_UPGRADE_ROW_COUNT)
+        rows = self._open_config_tool_rows(self.db_path)
+        self.assertEqual(len(rows), PRE_UPGRADE_ROW_COUNT)
 
     def test_list_survives_a_second_context_over_the_same_file(self):
         """A later construction — the path the fallback takes — sees the rows too."""
-        self._load_config_tool(self.db_path)
+        self._open_config_tool_rows(self.db_path)
         second = _FileBackedStubContext(userpath=self.db_path.encode("UTF-8"))
         rows = []
         second.userphrase_enumerate()

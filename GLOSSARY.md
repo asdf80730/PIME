@@ -104,3 +104,8 @@ _Avoid_: feature flag, capability flag, feature list, whitelist
 The engine capability that reorders the Candidate set for a composition key by the user's own selection
 counts, optionally weighted by recent picks and the preceding character.
 _Avoid_: learning mode, smart selection, frequency sorting
+
+**Settings server (設定伺服器)**:
+The short-lived loopback HTTP server a Service launches for its browser-based settings and user-phrase
+pages; it authenticates the local browser session with a per-run token and exits after an idle timeout.
+_Avoid_: config daemon, web panel, config server process

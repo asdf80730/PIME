@@ -18,24 +18,32 @@ answers 1 on success (0/-1 on failure), and the enumerate pair answers 0/1/0.
 """
 
 import contextlib
-import importlib.util
 import json
 import os
 import subprocess
 import sys
-import types
+import tempfile
 import unittest
 from unittest import mock
+from urllib.parse import urlencode
 
 from test_chewing_user_phrase_editor import (
-    FakeHandler,
     StubChewingContext,
     WindowsLikeConsole,
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.path.pardir))
+PYTHON_DIR = os.path.join(ROOT, "python")
+if PYTHON_DIR not in sys.path:
+    sys.path.insert(0, PYTHON_DIR)
 NODE = os.path.join(ROOT, "node", "node.exe")
 TIMEOUT_SECONDS = 60
+
+try:
+    import tornado.testing
+    HAS_TORNADO = True
+except ImportError:
+    HAS_TORNADO = False
 
 TWO_CHAR_PHRASE = "註記"
 TWO_CHAR_BOPOMOFO = "ㄓㄨˋ ㄐㄧˋ"
@@ -49,29 +57,20 @@ class DeriveStub(StubChewingContext):
     userphrase_lookup answers 1 for a pair the library holds, 0 otherwise."""
 
     def __init__(self, *args, **kwargs):
-        lookup_returns = list(kwargs.pop("lookup_returns", ()))
+        lookup_returns = kwargs.pop("lookup_returns", ())
         super().__init__(*args, **kwargs)
         self.lookups = []
-        self._lookup_returns = lookup_returns
+        self._lookup_returns = list(lookup_returns)
+
+    def reset(self, *args, **kwargs):
+        lookup_returns = kwargs.pop("lookup_returns", ())
+        super().reset(*args, **kwargs)
+        self.lookups = []
+        self._lookup_returns = list(lookup_returns)
 
     def userphrase_lookup(self, phrase, bopomofo):
         self.lookups.append((phrase, bopomofo))
         return self._lookup_returns.pop(0) if self._lookup_returns else 1
-
-
-class FakeGetHandler:
-    """Enough of a tornado RequestHandler for an authenticated GET."""
-
-    def __init__(self, arguments):
-        self.arguments = arguments
-        self.current_user = "tester"
-        self.written = None
-
-    def get_argument(self, name, default=None):
-        return self.arguments.get(name, default)
-
-    def write(self, chunk):
-        self.written = chunk
 
 
 def _product_root():
@@ -82,92 +81,67 @@ def _product_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(cinbase.__file__)))
 
 
-def _load_config_tool():
-    """Import the dialog's config_tool.py with the libchewing ctypes binding
-    and the chewing config store replaced by stubs, as the sibling seam does."""
-    stub_libchewing = types.ModuleType("libchewing")
-    stub_libchewing.ChewingContext = StubChewingContext
-    stub_libchewing.CHEWING_DATA_DIR = "CHEWING_DATA_DIR"
-
-    class StubChewingConfig:
-        def getConfigDir(self):
-            return "config-dir"
-
-        def getUserPhrase(self):
-            return "user-phrase"
-
-    stub_chewing_pkg = types.ModuleType("input_methods.chewing")
-    stub_im_pkg = types.ModuleType("input_methods")
-    stub_chewing_config = types.ModuleType("input_methods.chewing.chewing_config")
-    stub_chewing_config.chewingConfig = StubChewingConfig()
-    stub_chewing_pkg.chewing_config = stub_chewing_config
-    stub_im_pkg.chewing = stub_chewing_pkg
-    stub_migrate = types.ModuleType("input_methods.chewing.userphrase_migrate")
-    stub_migrate.migrate_userphrase_db = lambda path: 0
-
-    injected = {
-        "libchewing": stub_libchewing,
-        "input_methods": stub_im_pkg,
-        "input_methods.chewing": stub_chewing_pkg,
-        "input_methods.chewing.chewing_config": stub_chewing_config,
-        "input_methods.chewing.userphrase_migrate": stub_migrate,
-    }
-    saved = {name: sys.modules.get(name) for name in injected}
-    sys.modules.update(injected)
-    try:
-        source = os.path.join(_product_root(), "input_methods",
-                              "chewing", "config_tool.py")
-        spec = importlib.util.spec_from_file_location("pime_chewing_config_tool_derive", source)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        for name, previous in saved.items():
-            if previous is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = previous
-    return module
-
-
-class BopomofoDeriveTests(unittest.TestCase):
-
-    @classmethod
-    def setUpClass(cls):
-        try:
-            import tornado.web  # noqa: F401
-        except ImportError:
-            raise unittest.SkipTest("tornado not installed for this interpreter")
-        cls.config_tool = _load_config_tool()
+@unittest.skipUnless(HAS_TORNADO, "tornado not installed for this interpreter")
+class BopomofoDeriveTests(tornado.testing.AsyncHTTPTestCase):
 
     def setUp(self):
-        self._saved_ctx = self.config_tool.chewing_ctx
-        self.use_stub()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.stub = DeriveStub()
+        super().setUp()
+        self._app.port = self.get_http_port()
+        self._cookie = self._login_cookie()
         self.console = WindowsLikeConsole()
         stack = contextlib.ExitStack()
         self.addCleanup(stack.close)
         stack.enter_context(mock.patch.object(sys, "stdout", self.console))
 
-    def tearDown(self):
-        self.config_tool.chewing_ctx = self._saved_ctx
+    def get_app(self):
+        from input_methods.chewing import config_tool
+
+        self._app = config_tool.build_app(
+            chewing_ctx=self.stub,
+            config_dir=self._tmp.name,
+            localdata_dir=self._tmp.name,
+        )
+        return self._app
+
+    def _login_cookie(self):
+        resp = self.fetch(
+            "/login/user_phrase_editor",
+            method="POST",
+            body=urlencode({"token": self._app.access_token}),
+            headers={"Origin": "null"},
+            follow_redirects=False,
+        )
+        self.assertEqual(resp.code, 302)
+        return resp.headers["Set-Cookie"].split(";", 1)[0]
 
     def use_stub(self, **kwargs):
-        self.stub = DeriveStub(**kwargs)
-        self.config_tool.chewing_ctx = self.stub
+        self.stub.reset(**kwargs)
 
     def derive(self, phrase):
-        handler = FakeGetHandler({"phrase": phrase})
-        self.config_tool.BopomofoDeriveHandler.get(handler)
-        return handler.written
+        resp = self.fetch(
+            "/bopomofo?" + urlencode({"phrase": phrase}),
+            headers={"Cookie": self._cookie},
+        )
+        self.assertEqual(resp.code, 200)
+        return json.loads(resp.body)
 
     def get(self):
-        handler = FakeHandler({})
-        self.config_tool.UserPhraseHandler.get(handler)
-        return handler.written
+        resp = self.fetch("/user_phrases", headers={"Cookie": self._cookie})
+        self.assertEqual(resp.code, 200)
+        return json.loads(resp.body)
 
     def post(self, body):
-        handler = FakeHandler(body)
-        self.config_tool.UserPhraseHandler.post(handler)
-        return handler.written
+        resp = self.fetch(
+            "/user_phrases",
+            method="POST",
+            body=json.dumps(body).encode("utf-8"),
+            headers={"Cookie": self._cookie},
+        )
+        self.assertEqual(resp.code, 200)
+        return json.loads(resp.body)
 
     def test_phrase_in_answers_its_bopomofo_out(self):
         self.use_stub(phrases=[(TWO_CHAR_PHRASE, TWO_CHAR_BOPOMOFO)])
