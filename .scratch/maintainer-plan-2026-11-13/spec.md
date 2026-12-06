@@ -31,6 +31,44 @@ commits, renames and moves isolated, headline/body/rationale messages, the #996
 declaration forms) live in `docs/agents/code-review.md`; the mechanical enforcers
 are the `tests/check_pr_*.sh` gates.
 
+## Sync state, 2026-12-06
+
+`git fetch upstream` moves `upstream/master` from `1911328a` to `cb496f0c` —
+one new commit, `fix(PIMETextService): support Per-Monitor High DPI font
+scaling (#960) (#962)`, which closes the last open fix of the beta6 window.
+`git tag --sort=-creatordate` still tops out at `v2.0.0-beta6`, so there is no
+`v2.0.0` tag and the feature freeze still holds.
+
+Merged as `2fb7c637` into `local/stroke-parked`. The file-level conflict
+(`PIMETextService.cpp`) resolves with #962's font path as the base and the two
+local additions re-applied on top: the configured `candFontWeight_` over
+#962's hard-coded `FW_NORMAL` (the named gap in ticket 46) and the #902
+composition colours on the message window. `updateFont_` goes away with the
+upstream side, which recomputes the font on every `updateWindowFont` call. Per
+ticket 46 the superseded stand-in pair `PIMETextService/DpiUtils.h` +
+`tests/dpi_helper_test.cpp` is deleted here, along with its two runner
+registrations and its `verification-cpp.md` row; `tests/check_dpi_pair.sh` now
+reads the merged side (`PASS … the two stand-in files gone`).
+
+Proof run on this box: the x86 `PIMETextService` target configures and links
+from the refreshed source mirror (`cmake --build .tools/build-x86 --target
+PIMETextService`, 7/7, rc 0), and `bash tests/check_dpi_pair.sh` plus its
+self-test both go green.
+
+The queue grew from 24 to **26 open PRs** (`bash tests/check_pr_queue.sh`,
+rc 0): `tests/check_pr_queue.sh` now lists #1062 (our `pr/beta-logging`, ticket
+logging-default-on 01-03) and #1059 (our `pr/chewing-userphrase-v1-640`,
+ticket 59) beside the maintainer's own #1053 #1055 #1056. Every one of them is
+MERGEABLE with green checks. Of the five, #1062 is the one entry that sits
+against the freeze: its title carries the `feat(...)` type while the tag has
+not been cut, so it waits with the other post-tag work rather than joining the
+stabilizing set — the two-axis reading of its diff is that the logging toggle
+is a new setting (`EnableLogging`, one registry value), not a fix of a
+reported defect. The four still CONFLICTING are the same
+base-repo-owned heads as the 2026-11-29 reading — #1046 #1045 #898 #881 — and
+#1045 (one FAILURE) and #898 (four FAILUREs) still carry the `ci / build-and-sign`
+failures recorded there; #881 still has no checks at all.
+
 ## Verification
 
 - `bash tests/check_tracker_layout.sh` exits 0 with this directory counted.

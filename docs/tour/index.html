@@ -186,8 +186,8 @@
   <p class="lede">一個 Windows 文字服務 DLL，只負責把按鍵轉發給常駐的啟動器，再由啟動器交給 Python、Node 或 Go 寫的後端。改輸入法不必碰 C++，也不必重新註冊 DLL。</p>
   <div class="meta">
     <span>整理自 <code>README.md</code>、<code>HACKING.txt</code>、<code>GLOSSARY.md</code>、<code>docs/research/</code></span>
-    <span>上游 <code>EasyIME/PIME@1911328a</code>（<code>v2.0.0-beta6</code>），已合併進本地 <code>master</code></span>
-    <span>2026-11-21</span>
+    <span>上游 <code>EasyIME/PIME@cb496f0c</code>（<code>v2.0.0-beta6</code> 之後多一筆 <code>#962</code>），已合併進本地分支 <code>local/stroke-parked</code>（<code>2fb7c637</code>）</span>
+    <span>2026-12-06</span>
   </div>
 </header>
 
@@ -424,7 +424,7 @@
 
 <section id="status">
   <h2><span class="num">07</span>目前狀態</h2>
-  <p class="sub">2026-11-21，對照上游 <code>1911328a</code>（<code>v2.0.0-beta6</code>，2026-11-21 釋；上一版 <code>v2.0.0-beta5</code> 為 2026-11-14）。近一週合併的是設定工具權杖驗證（#1043）、cinbase Shift 切換（#1049）、Rime 詞庫自動部署（#1051）與 Go 後端建置（#1009／#1050）；還開著的主要是需要實機的 DPI（#960）與 pipe 阻塞（#942）。</p>
+  <p class="sub">2026-12-06，對照上游 <code>cb496f0c</code>。最新標籤仍是 <code>v2.0.0-beta6</code>（<code>1911328a</code>，2026-11-21 釋；上一版 <code>v2.0.0-beta5</code> 為 2026-11-14），標籤後只多一筆 Per-Monitor DPI 修正（#962，2026-11-29 合併，同時關閉 #960）。beta6 那週合併的是設定工具權杖驗證（#1043）、cinbase Shift 切換（#1049）、Rime 詞庫自動部署（#1051）與 Go 後端建置（#1009／#1050）；還開著的主要是需要實機的 pipe 阻塞（#942）。</p>
 
   <div class="table-wrap">
     <table>
@@ -440,7 +440,7 @@
         <tr><td>#942</td><td>launcher 不回應時 UI 執行緒卡 3 × 3 秒</td><td><span class="chip open">open</span></td><td>#972（已關閉未合併）</td></tr>
         <tr><td>#943</td><td>重啟後把舊請求送給新後端</td><td><span class="chip ok">已修正</span></td><td>#950</td></tr>
         <tr><td>#951</td><td>Node 載入 <code>ime.json</code> 的容錯</td><td><span class="chip ok">已修正</span></td><td>#952</td></tr>
-        <tr><td>#960</td><td>候選窗不隨 Per-Monitor DPI 縮放</td><td><span class="chip open">open</span></td><td>#962</td></tr>
+        <tr><td>#960</td><td>候選窗不隨 Per-Monitor DPI 縮放</td><td><span class="chip ok">已修正</span></td><td>#962（<code>cb496f0c</code>）</td></tr>
         <tr><td>#961</td><td>C++ 端未保護的 JSON 例外</td><td><span class="chip ok">已修正</span></td><td>#964</td></tr>
         <tr><td>#966</td><td>installer 移除過時的 VCRedist 檢查</td><td><span class="chip ok">已修正</span></td><td>#976</td></tr>
         <tr><td>#973</td><td>elevated launcher 建出管理員屬性的 <code>%APPDATA%\PIME</code>，Chewing 靜默失能</td><td><span class="chip ok">已修正</span></td><td>#988（0o700 與 NULL raise）、#1016（elevated 警告）</td></tr>
@@ -534,7 +534,7 @@
 
   <div class="note">
     <span class="label">沒把握的地方</span>
-    <p>候選窗 DPI（#960）、launcher 無回應時 UI 卡住（#942）、ARM64X 在 Windows 11 on ARM 的實際載入行為，都沒有實機重現。這一頁描述的是「程式碼怎麼寫」，不是「裝起來一定這樣跑」。</p>
+    <p>候選窗 DPI（#960／#962 已在上游以 <code>cb496f0c</code> 合併，本機只做到編譯通過，未做混合 DPI 桌面實測）、launcher 無回應時 UI 卡住（#942）、ARM64X 在 Windows 11 on ARM 的實際載入行為，都沒有實機重現。這一頁描述的是「程式碼怎麼寫」，不是「裝起來一定這樣跑」。</p>
   </div>
 </section>
 
@@ -544,7 +544,7 @@
     <li><code>docs/research/input-request-lifecycle.md</code> — 請求方向與 launcher 的行程管理</li>
     <li><code>docs/research/launcher-reply-validation.md</code> — 回覆方向、seqNum、close、readBuffer</li>
   </ul>
-  <p>Issue/PR 狀態取自 GitHub API（2026-11-21），上游比對點 <code>EasyIME/PIME@1911328a</code>（<code>v2.0.0-beta6</code>）。</p>
+  <p>Issue/PR 狀態取自 GitHub API（2026-12-06），上游比對點 <code>EasyIME/PIME@cb496f0c</code>（<code>v2.0.0-beta6</code> 標籤後的第一筆）。</p>
 </footer>
 
 </main>

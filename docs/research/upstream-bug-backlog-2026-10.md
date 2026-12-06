@@ -231,6 +231,15 @@ the close-request ping (#199 #478 #719 #725) while #802 kept its label, and the 
 lives in the `Sync state, 2026-11-29` block of
 `.scratch/maintainer-plan-2026-11-13/spec.md`.
 
+**Re-read 2026-12-06 after `git fetch`.** `upstream/master` is `cb496f0c`: one commit after
+the `v2.0.0-beta6` tag, `fix(PIMETextService): support Per-Monitor High DPI font scaling
+(#960) (#962)`, merged 2026-11-29T03:25:19Z with the issue closed at 03:25:21Z. It is the
+only change since `1911328a`, so every §4.1 verdict above still stands: the new commit
+touches only `PIMETextService/PIMETextService.{cpp,h}`, which no §4.1 row cites. Still no
+`v2.0.0` tag (`git tag --sort=-creatordate` tops out at `v2.0.0-beta6`), so the 2026-11-13
+freeze on new features keeps holding. Current queue state lives in the
+`Sync state, 2026-12-06` block of that same spec.
+
 ### 4.2 Already-fixed suspects needing a Windows retest before closing (5 — a subset of §4.1's 19, not an addition; 1 still open)
 #131/#291/#292/#185 are counted above; their 2026-11-12 verdict leaned on the Rust rewrite's
 watchdog and each needed one human beta3 session, but `PCMan` closed all four on
@@ -308,6 +317,49 @@ payload): (1) the script launches `%USERPROFILE%\pime-root\PIMELauncher.exe` (bu
 diagnostic build, so `/quit` logs `Quit event received. Terminating worker and watchdog...`
 with no `PIME Launcher Summary` block (`NO BLOCK`); (2) in this session `$ws.SendKeys('^+')`
 does not switch Notepad onto PIME, so zero clients connect to `\\.\pipe\asdf8\PIME\Launcher`.
+
+**Payload set, both install types (2026-12-06, ticket 62).** The two readings of
+`python\input_methods\` are the STD and FULL install types declared at
+`installer/installer.nsi:245-246`. The STD listing is **measured live** on this box
+(2026-12-06, elevated); the FULL listing is **derived from the section list of that
+script**, because the NSIS 3.08 command line takes only `/S`, `/NCRC` and `/D=` (Chapter
+3.2.1) — there is no InstType switch, so a silent run always takes the first install type
+(STD) and FULL is only reachable through the interactive Choose Components page. An
+unprivileged stub aborts with rc 5 (存取被拒) first, since `installer.nsi:62` is
+`RequestExecutionLevel admin`.
+
+A **standard** install copies the three `SectionIn 1 2` sections only — `SecMain`,
+`logging`, `chewing` — so `python\input_methods\` holds `__init__.py`, `__pycache__` and
+`chewing\`, which is what the installed beta4 and beta6 payloads show and what the live
+run reproduced. `python\` beside them also holds `rimebase`, `keybridge`, `libchewing`,
+`opencc` and `python3`, which come from the `Register` section's
+`File /r /x "__pycache__" /x "input_methods" /x "cinbase" ..\python\*.*` at
+`installer.nsi:459-460` (`Register` is `SectionIn 1 2`, so both types get them);
+`cinbase\` and `node\` stay absent under STD because `$INST_CINBASE` and `$INST_NODE`
+are set only by `SectionIn 2` sections (`:465`, `:479`). A **FULL** install
+adds the twelve `SectionIn 2` python sections (`installer.nsi:289 297 315 323 331 339 347
+355 363 372 380 390`), so thirteen python sections in all produce fourteen `ime.json`
+service directories — `chewing checj cheliu chearray chedayi chepinyin chesimplex
+chephonetic cheez chebihua cheeng braille_chewing rime rime-cn` — because the single
+`rime` section writes both `input_methods\rime` and `input_methods\rime-cn` (plus
+`python\rimebase` beside them). The four `SectionIn 2` node sections land in
+`node\input_methods\`. In the wizard `cheliu` needs its `liu-uni.tab` picked in the
+`nsDialogs::SelectFileDialog` of `:300`, because the `cheliu` copy sits inside the
+`${If} ${FileExists} "$LIU_UNI_TAB_FILE"` guard at `:301-310`: fourteen directories with
+the tab file, thirteen without (a hypothetical silent FULL would be the thirteen, since
+silent mode suppresses both the `MessageBox` and the dialog).
+
+The tree holds fifteen services; `meow` is the one with no section at all (no `meow`
+string anywhere in `installer.nsi`), so it is shipped by neither install type — that is
+the whole drift, and it is why a `meow` verdict has to be taken from the repo tree rather
+than a payload. Of the §4.5 rows whose earlier reading leaned on that gap, **#475**
+(`bug`, `rime`, component `python-rime`) needs no install at all: `gh issue view 475`
+answers `CLOSED`, `updatedAt` `2026-11-15T07:03:05Z`, so the thread is settled by the
+maintainer close, and the rime/rime-cn presence behind its `stale-unreproducible` /
+`act: close-out` classification is the tree reading this file already accepts for the
+watchdog rows (a `python/python3/python.exe -m unittest discover -s tests -p
+"test_rime_app_options.py"` run, `Ran 12 tests` / `OK`). The `joined.json` row keeps its
+sweep classification unchanged.
 
 Reconciliation for the whole close-out pile: 49 issues moved to closed off our
 2026-11-12 comments — the 25 above, the 14 §4.1 likely-fixed, the 3 adjudicated

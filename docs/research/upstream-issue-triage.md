@@ -29,7 +29,9 @@ and on 10-25), and `git show`/`git grep` on `origin/master`. Nothing was compile
 - PCMan's 2026-10-17/18 sweep is effectively closed out: **12 of 14 issues are closed** (#936,
   #937, #938, #939, #940, #941, #943, #951, #953, #956, #961, #966). #942 is addressed on master
   by #978/#979 (its PR #972 was closed as superseded), but the issue is still open and no reporter
-  has confirmed the fix; #960 is the only defect with no fix on master, with draft #962 now `DIRTY`.
+  has confirmed the fix; #960 was the last defect without a fix on master, and PR #962 merged it
+  on 2026-11-29 as `cb496f0c` (issue closed the same minute), so the 2026-11-29 re-read leaves no
+  un-fixed defect in this set.
 - The old top 3 all moved: #966 landed as #976 (10-24), #832 landed as #981 (10-25, but the issue
   is still open), and #502 is PR #982 (`MERGEABLE`/`CLEAN`, `ci / build-and-sign` and AppVeyor
   green, no review yet).
@@ -50,7 +52,7 @@ and on 10-25), and `git show`/`git grep` on `origin/master`. Nothing was compile
   #942's fix (#978 on top of #979, 10-21; #972 closed as superseded); #973's fix (#988, 10-24;
   issue still open).
 - **Claimed:** #502 → #982 (open, `MERGEABLE`/`CLEAN`, CI green); #355 → #1004 (open, CI green;
-  see §4.3); #960 → #962 (draft, now `CONFLICTING`/`DIRTY`).
+  see §4.3); #960 → #962 (merged 2026-11-29 as `cb496f0c`).
 - **Blocked:** #895 is third-party `gcantonese`; #883/#862/#890/#859/#869/#511/#802 need a live
   Windows desktop; #960/#962 need Windows DPI verification; #1003 (rime lifecycle) needs a Windows
   backend. Other open PRs from the same window (#999, #1002, #1005, #1006) are self-contained and
@@ -77,7 +79,7 @@ PRs. "PR?" is the state on 2026-10-20; the verdict is the state on 2026-10-25.
 | 6 | [#951](https://github.com/EasyIME/PIME/issues/951) | node | `loadServices` throws on a bad/missing `ime.json` | #952 (merged) | **CLOSED** 10-25 |
 | 7 | [#936](https://github.com/EasyIME/PIME/issues/936) | node | No `uncaughtException` handler | #945, #971 (merged) | **CLOSED** 10-25 |
 | 8 | [#937](https://github.com/EasyIME/PIME/issues/937) | node | Pre-init request dereferences `null` service | #946, #971 (merged) | **CLOSED** 10-25 |
-| 9 | [#960](https://github.com/EasyIME/PIME/issues/960) | C++ TSF | Candidate window ignores per-monitor DPI | #962 (draft) | SKIP — C++ only; #962 now `DIRTY` |
+| 9 | [#960](https://github.com/EasyIME/PIME/issues/960) | C++ TSF | Candidate window ignores per-monitor DPI | #962 (`cb496f0c`) | SKIP — C++ only; #962 MERGED 2026-11-29, issue CLOSED |
 | 10 | [#895](https://github.com/EasyIME/PIME/issues/895) | python (3rd-party) | Cantonese IME broken on Python 3.12 | — | SKIP — external |
 | 11 | #864, #627, #856 | python (`cinbase`) | Config/table crashes with clean repros | #933–#935 (merged) | **CLOSED** 10-24 |
 | 12 | #883, #862, #890, #869, #859 | TSF / libchewing | Real bugs, no Linux-side reproduction | — | SKIP — needs a desktop |
@@ -215,7 +217,7 @@ the 2026-10-25 refresh, the evidence column is the 2026-10-20 snapshot at `15863
 | [#951](https://github.com/EasyIME/PIME/issues/951) node loader | closed 10-25 | #952 merged | `node/loadServices.js:8,13-16,28-40` unchanged |
 | [#953](https://github.com/EasyIME/PIME/issues/953) python discovery | closed | #954 → `24e4dff` | `python/server.py:80-92` loads `TextServiceManager` from `base_dir` inside `try/except` |
 | [#956](https://github.com/EasyIME/PIME/issues/956) IPC buffer cap | closed | #957 → `b4465cf` | `PIMETextService/PIMEClient.h:83` `kMaxIpcMessageLength = 4 MB`; enforced at `PIMEClient.cpp:707` |
-| [#960](https://github.com/EasyIME/PIME/issues/960) per-monitor DPI | open | #962 draft, `DIRTY` | `PIMETextService/PIMETextService.cpp:412-418` still `GetDC(NULL)` + `GetDeviceCaps(LOGPIXELSY)`; no `GetDpiForWindow` anywhere in `PIMETextService/` |
+| [#960](https://github.com/EasyIME/PIME/issues/960) per-monitor DPI | closed 2026-11-29 | #962 MERGED, `cb496f0c` | `PIMETextService/PIMETextService.cpp` now resolves `GetDpiForWindow` from `user32.dll` in `getWindowDpi`, falls back to `GetDeviceCaps(LOGPIXELSY)` then 96, and scales the font in `createFont(UINT dpi)` |
 | [#961](https://github.com/EasyIME/PIME/issues/961) `nlohmann` escaping TSF | closed | #964 → `e62d7c6` | `PIMEClient.cpp:89-101` `is_object()` guard + `try/catch`; `:138,268,286,346` `is_object()` checks |
 | [#966](https://github.com/EasyIME/PIME/issues/966) `vc_redist` | closed 10-24 | #976 merged | see §1.1 |
 
@@ -271,10 +273,13 @@ backed off 1 s between attempts. It was `MERGEABLE`/`UNSTABLE` with only an AppV
 
 PR #962 (+72/-40 `PIMETextService.cpp`, +10/-5 `.h`) is C++ and verifiable only on the Windows CI
 job — the remaining sweep item whose patch shape (DPI helper + font rebuild) cannot be narrowed to a
-Linux test at all, which is why it is not recommended for us. At the 2026-10-25 refresh it is a
-draft and `CONFLICTING`/`DIRTY`; its earlier CI runs passed but the branch no longer applies.
-Master still has `GetDC(NULL)` + `GetDeviceCaps(hdc, LOGPIXELSY)` at
-`PIMETextService/PIMETextService.cpp:416-419` and no `GetDpiForWindow` call.
+Linux test at all, which is why it is not recommended for us. At the 2026-10-25 refresh it was a
+draft and `CONFLICTING`/`DIRTY`; the 2026-11-29 re-read finds it **MERGED** as `cb496f0c`
+(2026-11-29T03:25:19Z), with #960 closed at 03:25:21Z. Master now carries `getWindowDpi` (a
+`GetProcAddress`-resolved `GetDpiForWindow`, then `GetDeviceCaps(LOGPIXELSY)`, then 96) feeding
+`createFont(UINT dpi)` and the stateless `updateWindowFont`; the `updateFont_` dirty flag is gone.
+The two local additions ride on top of it on `local/stroke-parked`: the configured `candFontWeight_`
+(#854) and the #902 window colours.
 
 ## 3. Fix patterns visible in the 90-day closed set
 
@@ -315,7 +320,8 @@ Useful when writing a PR into this repo:
   [#627](https://github.com/EasyIME/PIME/issues/627) → #934; [#856](https://github.com/EasyIME/PIME/issues/856)
   → #935. All three **merged on 2026-10-24** and their issues closed the same minute; this group
   is done.
-- As of 2026-10-25 the open claims are #502 → #982, #355 → #1004, and #960 → draft #962. #942's old
+- As of 2026-10-25 the open claims are #502 → #982, #355 → #1004, and #960 → draft #962 (since
+  merged as `cb496f0c`, 2026-11-29). #942's old
   claim (#972) was closed as superseded by merged #978. Do not open parallel PRs.
 
 ### 4.3 Real but blocked: #355
