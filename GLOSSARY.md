@@ -109,3 +109,9 @@ _Avoid_: learning mode, smart selection, frequency sorting
 The short-lived loopback HTTP server a Service launches for its browser-based settings and user-phrase
 pages; it authenticates the local browser session with a per-run token and exits after an idle timeout.
 _Avoid_: config daemon, web panel, config server process
+
+**Key bridge (按鍵橋接器)**:
+The out-of-band keyboard bridge that forwards keystrokes from target windows TSF cannot attach to
+into a Backend, echoing composition text back into the focused control and displaying its own
+candidate overlay.
+_Avoid_: hook helper, search-box workaround, TSF bypass

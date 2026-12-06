@@ -1,5 +1,4 @@
-"""The key event, in the shape the PIME backend expects, and the presses the
-bridge took.
+"""The key event, in the shape the PIME backend expects.
 
 Pure Python: no Win32, so it can be reasoned about and tested anywhere.
 
@@ -42,32 +41,6 @@ MODIFIER_OF = {
 
 # The keys the bridge keeps track of: the modifiers and the windows keys.
 TRACKED_KEYS = frozenset(MODIFIER_OF) | {VK_LWIN, VK_RWIN}
-
-
-class Swallowed:
-    """The presses the bridge took, so their release goes with them.
-
-    The application must never see the release of a key it never saw
-    pressed: it would think a key went down on its own.  A key the backend
-    takes is taken for good, the release included.
-    """
-
-    def __init__(self):
-        self._keys = set()
-
-    def take(self, vk):
-        """Record that the bridge took the press of `vk`."""
-        self._keys.add(vk)
-
-    def release(self, vk):
-        """Forget the press of `vk`; True when the bridge had taken it."""
-        taken = vk in self._keys
-        self._keys.discard(vk)
-        return taken
-
-    def clear(self):
-        """Forget every press: the focus left the target."""
-        self._keys.clear()
 
 
 class KeyEvent:
