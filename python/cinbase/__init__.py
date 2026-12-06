@@ -49,6 +49,7 @@ from .cintablebase import CinTableBase
 
 from .debug import Debug
 from .candidate_view import CandidateView, Move
+from .homophone_query import HomophoneQuery
 from .wildcard_query import WildcardQuery
 from . import capabilities
 
@@ -213,12 +214,7 @@ class CinBase:
         cbTS.keepComposition = False
         cbTS.keepType = ""
 
-        cbTS.homophonemode = False
-        cbTS.homophoneselpinyinmode = False
-        cbTS.homophoneChar = ""
-        cbTS.homophoneStr = ""
-        cbTS.isHomophoneChardefs = False
-        cbTS.homophonecandidates = []
+        cbTS.homophone = HomophoneQuery()
 
         cbTS.showMessageOnKeyUp = False
         cbTS.hideMessageOnKeyUp = False
@@ -1075,8 +1071,8 @@ class CinBase:
             # 若按下的是指定的符號鍵，輸入法需要處理此按鍵
             if self.isCtrlSymbolsChar(keyCode):
                 if cbTS.msymbols.isInCharDef(charStr) and cbTS.closemenu and not cbTS.multifunctionmode:
-                    if cbTS.homophoneQuery and cbTS.homophonemode:
-                        self.resetHomophoneMode(cbTS)
+                    if cbTS.homophoneQuery and cbTS.homophone.active:
+                        cbTS.homophone.reset()
 
                     if not cbTS.compositionBufferMode:
                         if not cbTS.ctrlsymbolsmode:
@@ -1507,8 +1503,8 @@ class CinBase:
 
             # 刪掉一個字根
             if keyCode == VK_BACK:
-                if cbTS.homophoneQuery and cbTS.homophonemode:
-                    self.resetHomophoneMode(cbTS)
+                if cbTS.homophoneQuery and cbTS.homophone.active:
+                    cbTS.homophone.reset()
 
                 if not cbTS.compositionBufferMode:
                     if cbTS.compositionString != "":
@@ -1552,8 +1548,13 @@ class CinBase:
                     cbTS.setCompositionString(cbTS.compositionString[:-keyLength])
                 cbTS.compositionChar = cbTS.compositionChar[:-1]
 
-            if cbTS.homophoneQuery and cbTS.homophonemode and cbTS.homophoneChar == cbTS.compositionChar:
-                candidates = cbTS.homophonecandidates
+            homophone_cands = (
+                cbTS.homophone.candidates_for(cbTS.compositionChar)
+                if cbTS.homophoneQuery
+                else None
+            )
+            if homophone_cands is not None:
+                candidates = homophone_cands
             elif cbTS.cin.isInCharDef(cbTS.compositionChar) and cbTS.closemenu and not cbTS.ctrlsymbolsmode and not cbTS.dayisymbolsmode:
                 candidates = cbTS.cin.getCharDef(cbTS.compositionChar)
                 if cbTS.sortByPhrase and candidates:
@@ -1941,7 +1942,7 @@ class CinBase:
                     # 使用選字鍵執行項目或輸出候選字 (判斷集中在 matchSelKey)
                     selKeyIndex = self.matchSelKey(cbTS, keyEvent, charCode, charStr)
                     if selKeyIndex is not None and cbTS.canUseSelKey:
-                        if not cbTS.homophoneselpinyinmode:
+                        if not cbTS.homophone.selecting_reading:
                             i = selKeyIndex
                             if i < cbTS.candPerPage and i < len(cbTS.candidateList):
                                 commitStr = cbTS.candidateList[i]
@@ -1956,13 +1957,11 @@ class CinBase:
                                     cbTS.canSetCommitString = True
                                     cbTS.isShowCandidates = False
                         else:
-                            i = selKeyIndex
-                            cbTS.homophoneselpinyinmode = False
-                            cbTS.homophonemode = True
-                            cbTS.homophoneChar = cbTS.compositionChar
-                            cbTS.isHomophoneChardefs = True
-                            cbTS.homophonecandidates = HCinTable.cin.getCharDef(HCinTable.cin.getKeyList(cbTS.homophoneStr)[i])
-                            view.replace(cbTS.homophonecandidates)
+                            reading_cands = cbTS.homophone.choose_reading(
+                                HCinTable.cin, cbTS.compositionChar, selKeyIndex
+                            )
+                            if reading_cands is not None:
+                                view.replace(reading_cands)
                     elif keyCode == VK_UP:  # 游標上移
                         view.move(Move.UP)
                     elif keyCode == VK_DOWN and cbTS.canSetCommitString:  # 游標下移
@@ -1979,25 +1978,14 @@ class CinBase:
                         view.move(Move.PAGE_UP)
                     elif keyCode == VK_NEXT:  # Page Down 鍵
                         view.move(Move.PAGE_DOWN)
-                    elif cbTS.homophoneQuery and not cbTS.homophonemode and not cbTS.multifunctionmode and not cbTS.fullsymbolsmode and self.isLeadInKey(cbTS, keyEvent): # 同音字查詢啟用下按下前導鍵
-                        if HCinTable.cin is not None:
-                            commitStr = cbTS.candidateList[candCursor]
-                            if HCinTable.cin.isHaveKey(commitStr):
-                                if len(HCinTable.cin.getKeyList(commitStr)) > 1:
-                                    cbTS.homophonemode = True
-                                    cbTS.homophoneselpinyinmode = True
-                                    cbTS.homophoneChar = cbTS.compositionChar
-                                    cbTS.homophoneStr = commitStr
-                                    cbTS.homophonecandidates = HCinTable.cin.getKeyNameList(HCinTable.cin.getKeyList(commitStr))
-                                    view.replace(cbTS.homophonecandidates)
-                                else:
-                                    cbTS.homophonemode = True
-                                    cbTS.homophoneChar = cbTS.compositionChar
-                                    cbTS.isHomophoneChardefs = True
-                                    cbTS.homophonecandidates = HCinTable.cin.getCharDef(HCinTable.cin.getKey(commitStr))
-                                    view.replace(cbTS.homophonecandidates)
-                    elif ((keyCode == VK_RETURN or (keyCode == VK_SPACE and not cbTS.switchPageWithSpace)) and cbTS.canSetCommitString) or (keyCode == VK_SPACE and len(candidates) == 1 and not cbTS.homophonemode):  # 按下 Enter 鍵或空白鍵(只有一個候選字時直接確認，issue #890)
-                        if not cbTS.homophoneselpinyinmode:
+                    elif cbTS.homophoneQuery and not cbTS.homophone.active and not cbTS.multifunctionmode and not cbTS.fullsymbolsmode and self.isLeadInKey(cbTS, keyEvent): # 同音字查詢啟用下按下前導鍵
+                        started = cbTS.homophone.start(
+                            HCinTable.cin, cbTS.compositionChar, cbTS.candidateList[candCursor]
+                        )
+                        if started is not None:
+                            view.replace(started)
+                    elif ((keyCode == VK_RETURN or (keyCode == VK_SPACE and not cbTS.switchPageWithSpace)) and cbTS.canSetCommitString) or (keyCode == VK_SPACE and len(candidates) == 1 and not cbTS.homophone.active):  # 按下 Enter 鍵或空白鍵(只有一個候選字時直接確認，issue #890)
+                        if not cbTS.homophone.selecting_reading:
                             # 找出目前游標位置的選字鍵 (1234..., asdf...等等)
                             commitStr = cbTS.candidateList[candCursor]
                             self.addIntelligentSelectCount(cbTS, cbTS.compositionChar, commitStr)
@@ -2012,12 +2000,11 @@ class CinBase:
                             if not cbTS.directShowCand:
                                 cbTS.isShowCandidates = False
                         else:
-                            cbTS.homophoneselpinyinmode = False
-                            cbTS.homophonemode = True
-                            cbTS.homophoneChar = cbTS.compositionChar
-                            cbTS.isHomophoneChardefs = True
-                            cbTS.homophonecandidates = HCinTable.cin.getCharDef(HCinTable.cin.getKeyList(cbTS.homophoneStr)[candCursor])
-                            view.replace(cbTS.homophonecandidates)
+                            reading_cands = cbTS.homophone.choose_reading(
+                                HCinTable.cin, cbTS.compositionChar, candCursor
+                            )
+                            if reading_cands is not None:
+                                view.replace(reading_cands)
                     elif keyCode == VK_SPACE and cbTS.switchPageWithSpace: # 按下空白鍵
                         if cbTS.canUseSpaceAsPageKey:
                             view.move(Move.PAGE_DOWN, wrap=True)
@@ -2709,12 +2696,7 @@ class CinBase:
         cbTS.fullsymbolsmode = False
         cbTS.dayisymbolsmode = False
         cbTS.keepComposition = False
-        cbTS.homophonemode = False
-        cbTS.homophoneselpinyinmode = False
-        cbTS.homophoneChar = ''
-        cbTS.homophoneStr = ''
-        cbTS.isHomophoneChardefs = False
-        cbTS.homophonecandidates = []
+        cbTS.homophone.reset()
         cbTS.selcandmode = False
         cbTS.lastCompositionCharLength = 0
 
@@ -2727,12 +2709,7 @@ class CinBase:
 
     # 重置同音字模式
     def resetHomophoneMode(self, cbTS):
-        cbTS.homophonemode = False
-        cbTS.homophoneselpinyinmode = False
-        cbTS.homophoneChar = ''
-        cbTS.homophoneStr = ''
-        cbTS.isHomophoneChardefs = False
-        cbTS.homophonecandidates = []
+        cbTS.homophone.reset()
 
     # 判斷數字鍵?
     def isNumberChar(self, keyCode):
@@ -3010,8 +2987,7 @@ class CinBase:
                     else:
                         cbTS.onKeyUpMessage = "反查字根碼表尚在載入中！"
 
-        if cbTS.homophoneQuery and cbTS.isHomophoneChardefs:
-            cbTS.isHomophoneChardefs = False
+        if cbTS.homophoneQuery and cbTS.homophone.consume_encode_hint():
             if not cbTS.client.isUiLess:
                 cbTS.isShowMessage = True
                 cbTS.showMessageOnKeyUp = True
@@ -3050,8 +3026,8 @@ class CinBase:
                     self.setCompositionBufferChar(cbTS, cbTS.compositionBufferType, cbTS.compositionChar, cbTS.compositionBufferCursor)
 
     def setOutputFSymbols(self, cbTS, charStr):
-        if cbTS.homophoneQuery and cbTS.homophonemode:
-            self.resetHomophoneMode(cbTS)
+        if cbTS.homophoneQuery and cbTS.homophone.active:
+            cbTS.homophone.reset()
 
         cbTS.compositionBufferType = "fsymbols"
         if cbTS.compositionBufferMode and cbTS.directShowCand and cbTS.directOutFSymbols and cbTS.fullsymbolsmode:

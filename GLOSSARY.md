@@ -115,3 +115,8 @@ The out-of-band keyboard bridge that forwards keystrokes from target windows TSF
 into a Backend, echoing composition text back into the focused control and displaying its own
 candidate overlay.
 _Avoid_: hook helper, search-box workaround, TSF bypass
+
+**Homophone query (同音字查詢)**:
+The cinbase input mode that expands a chosen candidate into either its multiple phonetic readings
+(when polyphonic) or the Candidate set of characters sharing that reading.
+_Avoid_: homophone mode, pinyin lookup, same-sound search

@@ -166,10 +166,22 @@ class CinbaseWildcardTests(unittest.TestCase):
         self.assertTrue(
             service.wildcardQuery.active_for(service.cin, "*a", service.selWildcardChar))
 
+        class _SingleCharHcin:
+            def isHaveKey(self, char):
+                return True
+
+            def getKeyList(self, char):
+                return ["k1"]
+
+            def getKey(self, char):
+                return "k1"
+
+            def getCharDef(self, key):
+                return ["\u4e8c"]
+
         service.homophoneQuery = True
-        service.homophonemode = True
-        service.homophoneChar = service.compositionChar
-        service.homophonecandidates = ["\u4e8c"]
+        service.homophone.start(_SingleCharHcin(), service.compositionChar, "\u4e00")
+        service.homophone.consume_encode_hint()
         service.onKeyUpMessage = None
         service.showMessageOnKeyUp = False
         self.send(service, ord("1"), ord("1"), printable=True)
