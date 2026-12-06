@@ -24,7 +24,7 @@ PYTHON_DIR = os.path.join(ROOT, "python")
 CINBASE = os.path.join(PYTHON_DIR, "cinbase")
 JSON_DIR = os.path.join(CINBASE, "json")
 CIN_PY = os.path.join(CINBASE, "cin.py")
-EXTENDTABLE_PY = os.path.join(CINBASE, "extendtable.py")
+AUX_TABLES_PY = os.path.join(CINBASE, "aux_tables.py")
 
 # The 兀 row of j4 exists twice in the table: the Big5 glyph and the PUA copy
 # the privateuse dict names; cji4 pairs 嗀 with its own PUA copy the same way.
@@ -45,7 +45,7 @@ def load_by_path(name, path):
 if PYTHON_DIR not in sys.path:
     sys.path.insert(0, PYTHON_DIR)  # cin.py imports pimepaths from python/
 cin_module = load_by_path("eudc_cin", CIN_PY)
-extendtable_module = load_by_path("eudc_extendtable", EXTENDTABLE_PY)
+aux_tables_module = load_by_path("eudc_aux_tables", AUX_TABLES_PY)
 
 
 def load_json(name):
@@ -96,7 +96,9 @@ class ExtendTableCodePositionTests(unittest.TestCase):
     the stripped string it was."""
 
     def load(self, text):
-        return extendtable_module.extendtable(io.StringIO(text))
+        return aux_tables_module.load_text_table(
+            io.StringIO(text), aux_tables_module.EXTENDTABLE_SPEC
+        )
 
     def test_hex_code_positions_expand_and_plain_values_stay(self):
         table = self.load(
@@ -140,7 +142,9 @@ class ExtendTableMergeTests(unittest.TestCase):
             return cin_module.Cin(fs, "bpmf", False)
 
     def make_extend(self):
-        return extendtable_module.extendtable(io.StringIO("j4 AA\nj4 BB\nnn CC"))
+        return aux_tables_module.load_text_table(
+            io.StringIO("j4 AA\nj4 BB\nnn CC"), aux_tables_module.EXTENDTABLE_SPEC
+        )
 
     def test_priority_inserts_at_the_documented_index(self):
         cin = self.build()

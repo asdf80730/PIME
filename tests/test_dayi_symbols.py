@@ -34,10 +34,10 @@ class DayiSymbolTests(unittest.TestCase):
         self.assertIn("－", chardefs["-"])
 
     def test_dsymbols_class_resolves_equal_and_minus(self):
-        from cinbase.dsymbols import dsymbols
+        from cinbase.aux_tables import load_json_table
         dsymbols_path = os.path.join(PYTHON_DIR, "cinbase", "data", "dsymbols.json")
         with open(dsymbols_path, "r", encoding="utf-8") as f:
-            ds = dsymbols(f)
+            ds = load_json_table(f)
 
         self.assertTrue(ds.isInCharDef("="))
         self.assertIn("＝", ds.getCharDef("="))
