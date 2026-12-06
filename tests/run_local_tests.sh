@@ -219,13 +219,6 @@ cpp_guids_test() {
         "-static" "-I PIMETextService -I json/single_include"
 }
 
-cpp_dpi_wine_test() {
-    # The helper calls user32 directly (GetDpiForWindow/GetDeviceCaps), so
-    # the cross-built exe runs under Wine, like the cursor test.
-    cpp_test tests/dpi_helper_test.cpp i686-w64-mingw32-g++ \
-        "-static" "-I PIMETextService" "-luser32 -lgdi32" wine
-}
-
 cpp_ui_colors_test() {
     # The mapping reads only nlohmann/json, so a host g++ build runs it.
     cpp_test tests/ui_colors_test.cpp g++ \
@@ -268,7 +261,7 @@ rust_lint() {
 # the function and everything it reads therefore has to be exported.
 export ROOT BUILD_DIR GO CARGO PY
 export -f python_syntax yaml_parse nsis_smoke python_tests python_bundled_tests \
-    node_tests cpp_json_test cpp_cursor_wine_test cpp_guids_test cpp_dpi_wine_test \
+    node_tests cpp_json_test cpp_cursor_wine_test cpp_guids_test \
     cpp_ui_colors_test cpp_test \
     go_all_tests go_windows_build \
     rust_tests rust_lint shellcheck_all ruff_all
@@ -434,11 +427,6 @@ else
     skip 'C++ IME profile GUID helper test' 'g++ or vendored nlohmann/ImeProfileGuids headers missing'
 fi
 
-if command -v i686-w64-mingw32-g++ >/dev/null 2>&1 && command -v wine >/dev/null 2>&1; then
-    step 'C++ per-monitor DPI helper test (Wine)' cpp_dpi_wine_test
-else
-    skip 'C++ per-monitor DPI helper test' 'mingw-w64 g++ or wine missing'
-fi
 
 if command -v g++ >/dev/null 2>&1 &&
    [ -f json/single_include/nlohmann/json.hpp ] &&

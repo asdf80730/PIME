@@ -12,10 +12,10 @@
   - `ImeProfileGuids`: reads only `std::string` and nlohmann/json, so a host
     g++ build runs it:
     `g++ -std=c++17 -O1 -static -I PIMETextService -I json/single_include tests/ime_profile_guids_test.cpp -o /tmp/ime_profile_guids_test && /tmp/ime_profile_guids_test`
-  - per-monitor DPI (`DpiUtils.h`): the helper calls user32 directly
-    (`GetDpiForWindow`/`GetDeviceCaps`), so the cross-built exe runs under
-    Wine, like the cursor test:
-    `i686-w64-mingw32-g++ -std=c++17 -O1 -static -I PIMETextService tests/dpi_helper_test.cpp -o /tmp/dpi_helper_test.exe -luser32 -lgdi32 && WINEDEBUG=-all wine /tmp/dpi_helper_test.exe`
+  - per-monitor DPI: no standalone helper since upstream #962 landed — the
+    merged `getWindowDpi`/`createFont(UINT dpi)` pair inside
+    `PIMETextService/PIMETextService.cpp` is the one form, pinned by
+    `tests/check_dpi_pair.sh` (see that file for the rule).
   - UI color mapping (`UIColors.h`): the mapping reads only nlohmann/json, so
     a host g++ build runs it:
     `g++ -std=c++17 -O1 -static -I PIMETextService -I json/single_include tests/ui_colors_test.cpp -o /tmp/ui_colors_test && /tmp/ui_colors_test`

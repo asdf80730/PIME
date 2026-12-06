@@ -110,7 +110,6 @@ public:
 
 	void setCandFontName(std::wstring candFontName) {
 		candFontName_ = candFontName;
-		updateFont_ = true;
 	}
 
 	int candFontSize() {
@@ -119,7 +118,6 @@ public:
 
 	void setCandFontSize(int candFontSize) {
 		candFontSize_ = candFontSize;
-		updateFont_ = true;
 	}
 
 	int candFontWeight() const {
@@ -131,7 +129,6 @@ public:
 	// byte-identical when unset.
 	void setCandFontWeight(int candFontWeight) {
 		candFontWeight_ = candFontWeight;
-		updateFont_ = true;
 	}
 
 	// composition/candidate colors (upstream #902); 0 means "follow the
@@ -186,8 +183,8 @@ private:
 	void updateLangButtons(); // update status of language bar buttons
 
 	void createCandidateWindow(Ime::EditSession* session);
-	int candFontHeight();
-	HFONT createFont();
+	HFONT createFont(UINT dpi) const;
+	void updateWindowFont(Ime::ImeWindow* window, Ime::EditSession* session) const;
 
 	void closeClient();
 
@@ -199,7 +196,6 @@ private:
 	std::vector<std::wstring> candidates_; // current candidate list
 	std::unique_ptr<Ime::MessageWindow> messageWindow_;
 	UINT messageTimerId_;
-	bool updateFont_;
 	int candPerRow_;
 	std::wstring selKeys_;
 	bool candUseCursor_;

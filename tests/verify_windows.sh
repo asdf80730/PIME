@@ -452,8 +452,6 @@ run_native 'C++ CompositionCursor test (mingw g++)' \
 	"g++.exe -std=c++17 -O1 -static -I PIMETextService tests\\composition_cursor_test.cpp -o $TOOLS_WIN\\composition_cursor_test.exe && $TOOLS_WIN\\composition_cursor_test.exe"
 run_native 'C++ IME profile GUID helper test (mingw g++)' \
 	"g++.exe -std=c++17 -O1 -static -I PIMETextService -I json/single_include tests\\ime_profile_guids_test.cpp -o $TOOLS_WIN\\ime_profile_guids_test.exe && $TOOLS_WIN\\ime_profile_guids_test.exe"
-run_native 'C++ per-monitor DPI helper test (mingw g++)' \
-	"g++.exe -std=c++17 -O1 -static -I PIMETextService tests\\dpi_helper_test.cpp -o $TOOLS_WIN\\dpi_helper_test.exe -luser32 -lgdi32 && $TOOLS_WIN\\dpi_helper_test.exe"
 run_native 'C++ UI color mapping test (mingw g++)' \
 	"g++.exe -std=c++17 -O1 -static -I PIMETextService -I json/single_include tests\\ui_colors_test.cpp -o $TOOLS_WIN\\ui_colors_test.exe && $TOOLS_WIN\\ui_colors_test.exe"
 
